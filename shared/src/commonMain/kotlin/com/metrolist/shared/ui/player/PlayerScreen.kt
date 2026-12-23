@@ -177,6 +177,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.cast
+import com.metrolist.shared.generated.resources.catalog_audio
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.lyrics
@@ -2139,7 +2140,15 @@ fun PlayerScreen(
                                                     contentAlignment = Alignment.Center,
                                                 ) {
                                                     val songText =
-                                                        stringResource(Res.string.song)
+                                                        stringResource(
+                                                            if (currentSong?.requiresExactVideo ==
+                                                                true
+                                                            ) {
+                                                                Res.string.catalog_audio
+                                                            } else {
+                                                                Res.string.song
+                                                            },
+                                                        )
                                                     val videoText =
                                                         stringResource(Res.string.video)
                                                     val isVideoActive = isVideoModeActive

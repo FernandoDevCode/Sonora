@@ -20,6 +20,12 @@ sealed class YTItem {
     open val isUnavailable: Boolean get() = false
 }
 
+@Serializable
+enum class SongCatalog {
+    YT_MUSIC,
+    YOUTUBE,
+}
+
 @Immutable
 @Serializable
 data class SongItem(
@@ -61,9 +67,13 @@ data class SongItem(
     val playbackProgressPercent: Int? = null,
     override val isUnavailable: Boolean = false,
     val downloadedAt: Long? = null,
+    // Null for legacy records. A catalog belongs to a selection, never to the global song ID.
+    val catalog: SongCatalog? = null,
     // Only the local queue snapshot persists playback origin. It stays out of shared song payloads.
     @Transient val queuePlaylistId: String? = null,
-) : YTItem()
+) : YTItem() {
+    val requiresExactVideo: Boolean get() = catalog == SongCatalog.YOUTUBE
+}
 
 val SongItem.artworkExplicitness: Boolean?
     get() = if (isExplicit) true else explicitness
@@ -489,7 +499,7 @@ const val MUSIC_VIDEO_TYPE_VIDEO = "MUSIC_VIDEO_TYPE_VIDEO"
 const val MUSIC_VIDEO_TYPE_LIVE = "MUSIC_VIDEO_TYPE_LIVE"
 
 val SongItem.isVideoSong: Boolean
-    get() = !isUploaded && isVideoType(musicVideoType)
+    get() = requiresExactVideo || (!isUploaded && isVideoType(musicVideoType))
 
 val SongItem.isLive: Boolean
     get() = isLiveType(musicVideoType) && duration?.let { it > 0L } != true
@@ -514,7 +524,8 @@ val SongItem.canSwitchToMusicVideo: Boolean
 
 val SongItem.canSwitchToAudioTrack: Boolean
     get() =
-        isVideoSong &&
+        !requiresExactVideo &&
+            isVideoSong &&
             !isLive &&
             !isLocal &&
             !id.startsWith("local_") &&

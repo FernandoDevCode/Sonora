@@ -121,6 +121,7 @@ class DefaultStreamResolver(
         val excludedProfiles: Set<String>,
         val sourceDurationSeconds: Long?,
         val sourceIsLive: Boolean,
+        val exactVideo: Boolean,
     )
 
     private data class FailureKey(
@@ -439,6 +440,7 @@ class DefaultStreamResolver(
                 excludedProfiles,
                 sourceSong?.duration?.takeIf { it > 0L },
                 sourceSong?.isLive == true,
+                sourceSong?.requiresExactVideo == true,
             )
         val nowMs = Clock.System.now().toEpochMilliseconds()
         var flightMap = if (refresh) refreshFlights else normalFlights

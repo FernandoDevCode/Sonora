@@ -301,5 +301,6 @@ private fun StoredHistoryRow.toHistoryEntry() =
         playTimeMs,
         remoteDateLabel,
         remoteOrder,
+        catalog = catalog,
         hasEstimatedDate = source == "YOUTUBE" && playTimeMs == null,
     )

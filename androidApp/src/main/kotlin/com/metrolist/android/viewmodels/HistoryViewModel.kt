@@ -97,6 +97,7 @@ class HistoryViewModel internal constructor(
                         entry.playTimeMs,
                         entry.remoteDateLabel,
                         entry.remoteOrder,
+                        catalog = entry.catalog,
                         hasEstimatedDate = entry.source == "YOUTUBE" && entry.playTimeMs == null,
                     )
                 }

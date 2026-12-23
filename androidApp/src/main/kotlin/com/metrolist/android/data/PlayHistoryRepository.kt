@@ -24,6 +24,7 @@ import com.metrolist.shared.db.visibleHistoryIds
 import com.metrolist.shared.db.visibleHistoryPage
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.HistorySortMode
+import com.metrolist.shared.model.SongCatalog
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.settings.Settings
@@ -56,6 +57,7 @@ data class HistoryEntry(
     val remoteFeedbackToken: String?,
     val remoteDateLabel: String? = null,
     val remoteOrder: Int = 0,
+    val catalog: SongCatalog? = null,
 )
 
 data class HistorySongStat(
@@ -102,6 +104,7 @@ class PlayHistoryRepository(
                     it.remoteFeedbackToken,
                     remoteDateLabel = it.remoteDateLabel,
                     remoteOrder = it.remoteOrder,
+                    catalog = it.catalog,
                 )
             }
         }
@@ -128,6 +131,7 @@ class PlayHistoryRepository(
                 it.remoteFeedbackToken,
                 remoteDateLabel = it.remoteDateLabel,
                 remoteOrder = it.remoteOrder,
+                catalog = it.catalog,
             )
         }
 
@@ -181,6 +185,7 @@ class PlayHistoryRepository(
                     source = "LOCAL",
                     utcOffsetMinutes = utcOffsetMinutes,
                     playlistId = song.queuePlaylistId,
+                    catalog = song.catalog,
                 ),
             )
         }

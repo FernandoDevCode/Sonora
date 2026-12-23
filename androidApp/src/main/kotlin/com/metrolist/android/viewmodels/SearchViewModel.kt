@@ -10,6 +10,11 @@ import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.viewmodels.SearchViewModel as SharedSearchViewModel
 
 class SearchViewModel : ViewModel() {
-    val shared = SharedSearchViewModel(viewModelScope)
+    val shared = SharedSearchViewModel(viewModelScope, enableWeb = true)
+
+    override fun onCleared() {
+        shared.close()
+    }
+
     var hasRequestedInitialFocus = false
 }

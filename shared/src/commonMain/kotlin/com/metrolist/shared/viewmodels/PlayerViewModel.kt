@@ -41,6 +41,7 @@ import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.MlxMeta
 import com.metrolist.shared.model.RadioQueueChip
+import com.metrolist.shared.model.SongCatalog
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.canSwitchToMusicVideo
@@ -239,7 +240,7 @@ class PlayerViewModel(
         combine(playerConnection.currentSong, SongMetadataState.revision) { song, _ ->
             song?.let(SongMetadataState::apply)
         }.onEach { song ->
-            val isNewSong = song?.id != lastProcessedSongId
+            val isNewSong = song?.id != lastProcessedSongId || song?.catalog != _uiState.value.currentSong?.catalog
             if (isNewSong) {
                 canvasPlaybackRecovery.reset()
                 lastProcessedSongId = song?.id
@@ -300,6 +301,7 @@ class PlayerViewModel(
                                 isLocal = it.isLocal,
                                 isVideoSong = it.isVideoSong,
                                 musicVideoType = it.musicVideoType,
+                                catalog = it.catalog,
                                 isLiked = isSongLiked,
                                 spotifyAnimatedCoverUrl = previousSpotifyAnimatedCoverUrl ?: preloaded?.spotifyAnimatedCoverUrl,
                                 appleMusicAnimatedCoverUrl = previousAppleMusicAnimatedCoverUrl ?: preloaded?.appleMusicAnimatedCoverUrl,
@@ -678,6 +680,7 @@ class PlayerViewModel(
             viewModelScope.launch {
                 if (song.isVideoSong) {
                     _uiState.value = _uiState.value.copy(isVideoAvailable = true)
+                    if (song.requiresExactVideo) return@launch
                     val result = musicVideoResolver.resolveMusicTrack(song)
                     if (result is MusicTrackResult.Found && _uiState.value.currentSong?.id == song.id) {
                         val track = result.song
@@ -1045,6 +1048,9 @@ class PlayerViewModel(
             }
         return SongUiModel(
             id = song.id,
+            catalog = song.catalog,
+            isVideoSong = song.isVideoSong,
+            musicVideoType = song.musicVideoType,
             title = song.title,
             artists = song.artists,
             thumbnail = song.thumbnail,
@@ -2218,7 +2224,9 @@ class PlayerViewModel(
         val musicVideoCanvas: MusicVideoCanvas? = null,
         val canvasState: CanvasArtworkState = CanvasArtworkState.NOT_REQUESTED,
         val pendingCanvasSources: Set<CanvasContentSource> = emptySet(),
+        val catalog: SongCatalog? = null,
     ) {
+        val requiresExactVideo: Boolean get() = catalog == SongCatalog.YOUTUBE
         val displayThumbnail: String? get() = toSongItem().previewThumbnailUrl
         val isOfficialMusicVideo: Boolean
             get() = isOfficialVideoType(musicVideoType)
@@ -2227,6 +2235,7 @@ class PlayerViewModel(
 
         fun toSongItem(): SongItem =
             SongItem(
+                catalog = catalog,
                 id = id,
                 title = title,
                 thumbnail = thumbnail,

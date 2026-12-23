@@ -80,6 +80,7 @@ import com.metrolist.shared.generated.resources.remove_recent_search_action
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.model.SongCatalog
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.playback.fromPlaylist
@@ -163,6 +164,8 @@ fun SearchScreen(
     showSearchBar: Boolean = true,
     searchBarEndPadding: Dp = 0.dp,
     onAlbumPlay: ((AlbumItem) -> Unit)? = null,
+    onCatalogSelected: ((SongCatalog?) -> Unit)? = null,
+    onWebPage: () -> Unit = {},
 ) {
     val query = uiState.query
     val isQuerySubmitted = uiState.isQuerySubmitted
@@ -210,7 +213,12 @@ fun SearchScreen(
                     }
                 }
 
+                if (isQuerySubmitted && onCatalogSelected != null) {
+                    CatalogChips(uiState.catalog, onCatalogSelected)
+                }
                 SearchContent(
+                    onCatalogSelected = onCatalogSelected,
+                    onWebPage = onWebPage,
                     uiState = uiState,
                     text = text.contentText,
                     onItemClick = {

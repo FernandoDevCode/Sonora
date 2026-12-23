@@ -1235,13 +1235,20 @@ private fun List<SongItem>.applyCustomOrder(order: List<String>?): List<SongItem
     return remote.filterNot { it.id in orderedIds } + ordered
 }
 
+private fun SongItem.withLocalCatalog(local: SongItem?): SongItem =
+    when {
+        local == null -> this
+        local.requiresExactVideo -> local
+        else -> copy(catalog = local.catalog)
+    }
+
 fun reconcileLikedSongs(
     localSongs: List<SongItem>,
     remoteSongs: List<SongItem>,
 ): List<SongItem> {
     val remote = remoteSongs.distinctBy { it.id }
     val remoteById = remote.associateBy { it.id }
-    val retained = localSongs.mapNotNull { remoteById[it.id] }.distinctBy { it.id }
+    val retained = localSongs.mapNotNull { local -> remoteById[local.id]?.withLocalCatalog(local) }.distinctBy { it.id }
     val retainedIds = retained.mapTo(mutableSetOf()) { it.id }
     return remote.filterNot { it.id in retainedIds } + retained
 }
@@ -1256,7 +1263,8 @@ fun reconcileLikedSongsAfterRefresh(
     val currentIds = currentLocalSongs.mapTo(mutableSetOf(), SongItem::id)
     val locallyRemovedIds = snapshotIds - currentIds
     val locallyAdded = currentLocalSongs.filter { it.id !in snapshotIds }
-    val currentRemote = remoteSongs.filterNot { it.id in locallyRemovedIds } + locallyAdded
+    val localById = currentLocalSongs.associateBy(SongItem::id)
+    val currentRemote = remoteSongs.filterNot { it.id in locallyRemovedIds }.map { it.withLocalCatalog(localById[it.id]) } + locallyAdded
     return if (preserveLocalOrder) {
         reconcileLikedSongs(currentLocalSongs, currentRemote)
     } else {

@@ -46,7 +46,13 @@ import com.metrolist.shared.scrobble.PendingScrobble
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
-const val DATABASE_VERSION = 72
+const val DATABASE_VERSION = 73
+
+internal val MIGRATION_72_73_SQL =
+    listOf(
+        "ALTER TABLE event ADD COLUMN catalog TEXT",
+        "ALTER TABLE playlist_song_map ADD COLUMN catalog TEXT",
+    )
 
 internal val MIGRATION_71_72_SQL =
     listOf("ALTER TABLE event ADD COLUMN playlistId TEXT")

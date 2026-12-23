@@ -536,6 +536,7 @@ internal suspend fun appendPlaylistSongs(
                     playlistId = entity.id,
                     songId = song.id,
                     position = position++,
+                    catalog = song.catalog,
                     setVideoId = setVideoIds.getOrNull(index),
                     pendingAccountKey = pendingAccountKey,
                 ),

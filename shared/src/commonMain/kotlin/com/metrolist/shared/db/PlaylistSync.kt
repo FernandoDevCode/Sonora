@@ -147,6 +147,7 @@ suspend fun MusicDatabase.cacheRemotePlaylist(
         dao.insert(
             PlaylistSongMap(
                 id = existingMapping?.id ?: 0,
+                catalog = existingMapping?.takeIf { it.songId == song.id }?.catalog ?: song.catalog,
                 playlistId = entity.id,
                 songId = song.id,
                 position = index,
@@ -215,7 +216,7 @@ suspend fun MusicDatabase.cachedRemotePlaylistSections(id: String): Map<String, 
     val entity = dao().findPlaylistEntity(id) ?: return null
     if (entity.browseId == null) return null
     val rows = dao().playlistSongs(entity.id).first()
-    val songs = rows.map { it.song.toSongItem().copy(playlistSetVideoId = it.map.setVideoId) }
+    val songs = rows.map { it.song.toSongItem().copy(playlistSetVideoId = it.map.setVideoId, catalog = it.map.catalog) }
     if (!entity.hasCompleteStoredSongs(songs)) return null
     val header = entity.toPlaylistItem(entity.remoteSongCount ?: songs.size)
     return mapOf("header" to listOf(header), "Tracks" to songs)

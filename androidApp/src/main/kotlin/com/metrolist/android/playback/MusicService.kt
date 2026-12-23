@@ -3846,6 +3846,15 @@ class MusicService :
                     errorReason = getString(e.playbackErrorResource(Settings.shared.innerTubeCookie.isNotBlank())),
                 )
             }
+        }.let { result ->
+            val resource = result.resource
+            if (song.requiresExactVideo && resource != null &&
+                (resource.videoId != song.id || (resource.musicVideoId != null && resource.musicVideoId != song.id))
+            ) {
+                PlaybackFetchResult(failure = IllegalStateException("Playback ID mismatch"))
+            } else {
+                result
+            }
         }
 
     internal fun playFromSearch(request: VoiceSearchRequest) {

@@ -56,7 +56,7 @@ fun Song.toSongItem(): SongItem {
 }
 
 fun SongItem.withStoredDownloadMetadata(stored: Song?): SongItem =
-    stored?.toSongItem()?.copy(thumbnail = thumbnail ?: stored.thumbnailUrl) ?: this
+    if (requiresExactVideo) this else stored?.toSongItem()?.copy(thumbnail = thumbnail ?: stored.thumbnailUrl, catalog = catalog) ?: this
 
 fun CachedAudioEntity.toSongItem(stored: Song?): SongItem =
     SongItem(

@@ -121,6 +121,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.cast
+import com.metrolist.shared.generated.resources.catalog_audio
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand
@@ -368,7 +369,16 @@ internal fun TabletPlayerContent(
                                 if (showVideoButton) {
                                     if (playerType == PlayerType.CLASSIC) {
                                         VintageAudioVideoModeSwitcher(
-                                            songDescription = stringResource(Res.string.song),
+                                            songDescription =
+                                                stringResource(
+                                                    if (currentSong?.requiresExactVideo ==
+                                                        true
+                                                    ) {
+                                                        Res.string.catalog_audio
+                                                    } else {
+                                                        Res.string.song
+                                                    },
+                                                ),
                                             videoDescription = stringResource(Res.string.video),
                                             isVideoActive = isVideoModeActive,
                                             isResolving = isVideoModeResolving,
@@ -383,6 +393,7 @@ internal fun TabletPlayerContent(
                                         )
                                     } else {
                                         LandscapePlayerModeSwitcher(
+                                            exactVideo = currentSong?.requiresExactVideo == true,
                                             isVideoActive = isVideoModeActive,
                                             isResolving = isVideoModeResolving,
                                             buttonHeight = topButtonSize,
@@ -759,6 +770,7 @@ private fun Modifier.landscapePlayerInsets(): Modifier = windowInsetsPadding(Win
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LandscapePlayerModeSwitcher(
+    exactVideo: Boolean,
     isVideoActive: Boolean,
     isResolving: Boolean,
     buttonHeight: Dp,
@@ -767,7 +779,7 @@ private fun LandscapePlayerModeSwitcher(
     modifier: Modifier = Modifier,
 ) {
     val songText =
-        stringResource(Res.string.song)
+        stringResource(if (exactVideo) Res.string.catalog_audio else Res.string.song)
     val videoText =
         stringResource(Res.string.video)
     val colors =
@@ -1337,7 +1349,16 @@ internal fun LandscapePlayerContent(
             ) {
                 if (isClassic) {
                     VintageAudioVideoModeSwitcher(
-                        songDescription = stringResource(Res.string.song),
+                        songDescription =
+                            stringResource(
+                                if (currentSong?.requiresExactVideo ==
+                                    true
+                                ) {
+                                    Res.string.catalog_audio
+                                } else {
+                                    Res.string.song
+                                },
+                            ),
                         videoDescription = stringResource(Res.string.video),
                         isVideoActive = isVideoModeActive,
                         isResolving = isVideoModeResolving,
@@ -1352,6 +1373,7 @@ internal fun LandscapePlayerContent(
                     )
                 } else {
                     LandscapePlayerModeSwitcher(
+                        exactVideo = currentSong?.requiresExactVideo == true,
                         isVideoActive = isVideoModeActive,
                         isResolving = isVideoModeResolving,
                         buttonHeight = topButtonSize,

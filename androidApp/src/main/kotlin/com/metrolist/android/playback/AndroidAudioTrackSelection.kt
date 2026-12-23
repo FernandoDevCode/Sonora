@@ -175,7 +175,8 @@ internal suspend fun resolveAndroidAudioTrackSelection(
     lookupTimeoutMs: Long = ANDROID_MUSIC_TRACK_LOOKUP_TIMEOUT_MS,
     resolveMusicTrack: suspend (SongItem) -> MusicTrackResult,
 ): AndroidAudioTrackSelection {
-    val sourceSelection = AndroidAudioTrackSelection(sourceSong, positionMs.coerceAtLeast(0L), cachedAudio)
+    val sourceSelection =
+        AndroidAudioTrackSelection(sourceSong, positionMs.coerceAtLeast(0L), cachedAudio?.takeIf { it.videoId == sourceSong.id })
     if (wantVideo || !allowCounterpartLookup || !sourceSong.canSwitchToAudioTrack ||
         cachedAudio?.videoId == sourceSong.id
     ) {
@@ -194,7 +195,7 @@ internal suspend fun resolveAndroidAudioTrackSelection(
 
     val song =
         applyAudioTrackMetadata(
-            song = counterpart.song.copy(queuePlaylistId = sourceSong.queuePlaylistId),
+            song = counterpart.song.copy(queuePlaylistId = sourceSong.queuePlaylistId, catalog = sourceSong.catalog),
             queueSourceTitle = sourceSong.queueSourceTitle,
             customTitle = sourceSong.customTitle ?: counterpart.song.customTitle,
             customArtist = sourceSong.customArtist ?: counterpart.song.customArtist,

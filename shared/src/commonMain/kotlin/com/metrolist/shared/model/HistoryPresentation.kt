@@ -21,6 +21,7 @@ data class HistoryEntryUi(
     val remoteDateLabel: String? = null,
     val remoteOrder: Int = 0,
     val hasEstimatedDate: Boolean = false,
+    val catalog: SongCatalog? = null,
 )
 
 fun <T> toggleDisplayedHistorySelection(
@@ -68,6 +69,7 @@ inline fun historyEntryTimeText(
 fun HistoryEntryUi.toSongItem(): SongItem =
     SongItem(
         id = songId,
+        catalog = catalog,
         title = title,
         artists = artists.split(", ").filter(String::isNotBlank).map { ArtistTiny(null, it) },
         album = album?.let { AlbumTiny(null, it) },

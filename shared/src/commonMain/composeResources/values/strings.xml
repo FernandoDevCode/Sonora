@@ -6064,4 +6064,7 @@
     <string name="remote_api_revoke">Revoke</string>
     <!-- Translators: %1$s is the name of a client. -->
     <string name="remote_api_revoke_message">%1$s is disconnected and can no longer connect. This cannot be undone.</string>
+    <string name="catalog_youtube" translatable="false">YouTube</string>
+    <string name="catalog_yt_music" translatable="false">YT Music</string>
+    <string name="catalog_audio" tools:ignore="MissingTranslation">Audio</string>
 </resources>

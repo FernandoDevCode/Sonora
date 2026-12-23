@@ -10,6 +10,7 @@ import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import com.metrolist.shared.model.SongCatalog
 
 @Entity(
     tableName = "playlist_song_map",
@@ -37,4 +38,5 @@ data class PlaylistSongMap(
     val setVideoId: String? = null,
     // Set while an add that failed on the network waits to be resent for this account.
     val pendingAccountKey: String? = null,
+    val catalog: SongCatalog? = null,
 )

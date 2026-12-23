@@ -122,7 +122,7 @@ internal class AndroidQueueTransitions(
                 stopAfterCurrentSong = { sleepTimer.isStopAfterCurrentSong },
                 isPreloadedTargetActive = { instanceId, nextVideoId ->
                     val token = nextTrackPreloadToken
-                    token != null && token.queueSongId == nextVideoId &&
+                    token != null && token.queueSongId == nextVideoId && matchesNextCatalog() &&
                         nextTrackPreloadExpectedInstanceId == instanceId &&
                         player.isPreloadedPlaybackActive(token)
                 },
@@ -335,7 +335,7 @@ internal class AndroidQueueTransitions(
         val nextVideoId = trigger.nextVideoId ?: return
         val preloadToken = nextTrackPreloadToken
         if (
-            preloadToken?.queueSongId == trigger.nextVideoId &&
+            preloadToken?.queueSongId == trigger.nextVideoId && matchesNextCatalog() &&
             nextTrackPreloadExpectedInstanceId == trigger.currentPlaybackInstanceId &&
             player.isPreloadedPlaybackActive(preloadToken)
         ) {
@@ -357,7 +357,7 @@ internal class AndroidQueueTransitions(
                 isPodcast = nextSong.isPodcast,
                 videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
             )
-        val attempt = NextTrackPreloadAttempt(trigger.currentPlaybackInstanceId, nextSong.id, wantNextVideo)
+        val attempt = NextTrackPreloadAttempt(trigger.currentPlaybackInstanceId, nextSong.id, wantNextVideo, nextSong.requiresExactVideo)
         if (nextTrackPreloadAttempt == attempt) return
         cancelNextTrackPreload(resetAttempt = false)
         nextTrackPreloadAttempt = attempt
@@ -493,7 +493,10 @@ internal class AndroidQueueTransitions(
                     val resource =
                         if (index == 0 && preloadedNextResource != null &&
                             preloadedAudioQuality == audioQualitySetting &&
-                            (preloadedNextResource.videoId == candidate.id || preloadedQueueSongId == candidate.id)
+                            (
+                                preloadedNextResource.videoId == candidate.id ||
+                                    (!candidate.requiresExactVideo && preloadedQueueSongId == candidate.id)
+                            )
                         ) {
                             preloadedNextResource
                         } else {
@@ -850,7 +853,13 @@ internal class AndroidQueueTransitions(
         return swapped
     }
 
+    private fun matchesNextCatalog(): Boolean {
+        val next = player.songQueue.value.getOrNull(player.currentMediaItemIndex.value + 1) ?: return false
+        return next.catalog == nextTrackPreloadSourceSong?.catalog
+    }
+
     private fun isPreloadedPlaybackModeCurrent(): Boolean {
+        if (!matchesNextCatalog()) return false
         val sourceSong = nextTrackPreloadSourceSong ?: return false
         if (SoundProof.matches(sourceSong) || nextTrackPreloadSong?.let { SoundProof.matches(it) } == true) return false
         val attempt = nextTrackPreloadAttempt ?: return false
@@ -888,7 +897,7 @@ internal class AndroidQueueTransitions(
             player.currentPlaybackResource.value?.videoId == currentVideoId &&
             player.songQueue.value
                 .getOrNull(player.currentMediaItemIndex.value + 1)
-                ?.id == nextSong.id &&
+                ?.let { it.id == nextSong.id && it.catalog == nextSong.catalog } == true &&
             shouldRequestQueueVideo(
                 isVideoSong = nextSong.isVideoSong,
                 isVideoModeActive = Settings.shared.videoViewerVisible,
@@ -901,6 +910,7 @@ internal class AndroidQueueTransitions(
         val currentPlaybackInstanceId: Long,
         val nextVideoId: String,
         val wantVideo: Boolean,
+        val exactVideo: Boolean = false,
     )
 }
 

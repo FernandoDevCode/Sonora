@@ -334,7 +334,16 @@ internal class AndroidVideoModeController(
                 try {
                     var playbackSong = sourceSong
                     var positionMap: CounterpartPositionMap? = null
-                    val originalAudio = originalAudioForVideo(sourceSong.id, videoModeSongId, videoModeOriginalAudioSong)
+                    val originalAudio =
+                        if (sourceSong.requiresExactVideo) {
+                            null
+                        } else {
+                            originalAudioForVideo(
+                                sourceSong.id,
+                                videoModeSongId,
+                                videoModeOriginalAudioSong,
+                            )
+                        }
                     if (wantVideo && !sourceSong.isVideoSong && !isPodcastEpisode) {
                         when (val result = musicVideoResolver.resolveMusicVideo(sourceSong)) {
                             is MusicVideoResult.Found -> {
@@ -396,7 +405,8 @@ internal class AndroidVideoModeController(
                     } else if (!wantVideo && originalAudio != null) {
                         playbackSong = originalAudio
                         positionMap = videoModePositionMap?.reversed()
-                    } else if (shouldResolveMusicTrackCounterpart(
+                    } else if (!sourceSong.requiresExactVideo &&
+                        shouldResolveMusicTrackCounterpart(
                             sourceSong.isVideoSong,
                             wantVideo,
                             Settings.shared.musicVideoPlaybackEnabled,
@@ -438,6 +448,7 @@ internal class AndroidVideoModeController(
                         playbackSong =
                             playbackSong.copy(
                                 queuePlaylistId = sourceSong.queuePlaylistId,
+                                catalog = sourceSong.catalog,
                                 originalQueueItemId = sourceSong.originalQueueItemId ?: sourceSong.id,
                                 playlistOccurrenceId = sourceSong.playlistOccurrenceIdentity(),
                             )

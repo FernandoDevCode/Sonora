@@ -9,6 +9,7 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummaryPage
+import com.metrolist.shared.model.SongCatalog
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.filterAvailableSearchFilters
@@ -35,10 +36,37 @@ import kotlin.time.Duration.Companion.milliseconds
 class SearchViewModel(
     private val scope: CoroutineScope,
     private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
+    private val enableWeb: Boolean = false,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
+
+    private val web =
+        WebSearchController(scope) { results ->
+            _uiState.update { it.copy(web = results.copy(songs = BlockedContent.filterSongs(results.songs))) }
+        }
+
+    fun selectCatalog(catalog: SongCatalog?) {
+        val state = _uiState.value
+        if (!enableWeb || !state.isQuerySubmitted || state.catalog == catalog) return
+        _uiState.update { it.copy(catalog = catalog) }
+        if (catalog == SongCatalog.YT_MUSIC) web.pause() else web.show(state.query)
+        if (catalog == SongCatalog.YOUTUBE) {
+            searchJob?.cancel()
+            filterJob?.cancel()
+            loadMoreJob?.cancel()
+            loadingContinuation = null
+            loadMoreGeneration++
+            _uiState.update { it.copy(isLoadingMore = false) }
+        } else if (state.catalog == SongCatalog.YOUTUBE && (state.isSearching || !state.hasSearched)) {
+            state.selectedFilter?.let(::searchFiltered) ?: search()
+        }
+    }
+
+    fun loadWebPage() {
+        if (_uiState.value.catalog != SongCatalog.YT_MUSIC) web.request()
+    }
 
     private var sessionJob: Job? = null
     private var suggestionsJob: Job? = null
@@ -67,6 +95,7 @@ class SearchViewModel(
             BlockedContent.version.drop(1).collect {
                 _uiState.update { it.copy(recentSearchItems = BlockedContent.filterItems(unfilteredRecentSearchItems)) }
                 val state = _uiState.value
+                if (enableWeb) web.refreshFilters()
                 val hideVideoSongs = Settings.shared.hideVideoSongs
                 val hidePodcasts = Settings.shared.hidePodcasts
                 val updatedState = state.clearUnavailableSearchFilter(hideVideoSongs, hidePodcasts)
@@ -102,6 +131,7 @@ class SearchViewModel(
     }
 
     fun onQueryChange(newQuery: String) {
+        if (enableWeb) web.reset()
         suggestionsJob?.cancel()
         searchJob?.cancel()
         filterJob?.cancel()
@@ -112,7 +142,7 @@ class SearchViewModel(
                 scope.launch {
                     delay(300L.milliseconds)
                     val result = repository.getSearchSuggestions(newQuery) ?: return@launch
-                    if (isCurrentSearchRequest(_uiState.value, newQuery, submitted = false)) {
+                    if (isActive && isCurrentSearchRequest(_uiState.value, newQuery, submitted = false)) {
                         _uiState.update { state ->
                             state.copy(
                                 searchSuggestions =
@@ -137,6 +167,7 @@ class SearchViewModel(
     }
 
     private fun submitQuery(query: String) {
+        if (enableWeb) web.reset()
         suggestionsJob?.cancel()
         _uiState.update {
             it.copy(
@@ -152,10 +183,21 @@ class SearchViewModel(
                 filteredResults = null,
             )
         }
-        search(recordSearchHistory = !Settings.shared.pauseSearchHistory)
+        val state = _uiState.value
+        if (enableWeb && state.catalog != SongCatalog.YT_MUSIC) web.show(query)
+        if (state.catalog == SongCatalog.YOUTUBE) {
+            searchJob?.cancel()
+            filterJob?.cancel()
+            cancelLoadMore()
+            _uiState.update { it.copy(hasSearched = false, isSearching = false) }
+            if (!Settings.shared.pauseSearchHistory) addSearchHistory(query)
+        } else {
+            search(recordSearchHistory = !Settings.shared.pauseSearchHistory)
+        }
     }
 
     fun search(recordSearchHistory: Boolean = false) {
+        if (_uiState.value.catalog == SongCatalog.YOUTUBE) return
         val currentQuery = _uiState.value.query
         if (currentQuery.isEmpty()) return
         if (recordSearchHistory) addSearchHistory(currentQuery)
@@ -184,7 +226,7 @@ class SearchViewModel(
                             currentQuery,
                             recordSearchHistory = recordSearchHistory,
                         )
-                    if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
+                    if (isActive && isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
                         _uiState.update { state ->
                             state.copy(
                                 unfilteredSearchSummary = summary,
@@ -197,7 +239,7 @@ class SearchViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
+                    if (isActive && isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
                         clearResults()
                         _uiState.update { it.copy(isSearching = false, searchFailed = true) }
                     }
@@ -206,6 +248,7 @@ class SearchViewModel(
     }
 
     fun searchFiltered(filter: SearchFilter) {
+        if (_uiState.value.catalog == SongCatalog.YOUTUBE) return
         val currentQuery = _uiState.value.query
         if (currentQuery.isEmpty()) return
         val recordSearchHistory = !Settings.shared.pauseSearchHistory
@@ -227,7 +270,7 @@ class SearchViewModel(
                             filter,
                             recordSearchHistory = recordSearchHistory,
                         )
-                    if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
+                    if (isActive && isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
                         _uiState.update { state ->
                             state.copy(
                                 unfilteredResults = result,
@@ -240,7 +283,7 @@ class SearchViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
+                    if (isActive && isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
                         val emptyResult = SearchResultPage(emptyList(), null)
                         _uiState.update {
                             it.copy(
@@ -262,6 +305,7 @@ class SearchViewModel(
 
     fun loadMoreFilteredResults() {
         val state = _uiState.value
+        if (state.catalog == SongCatalog.YOUTUBE) return
         val query = state.query
         val filter = state.selectedFilter ?: return
         val continuation = state.filteredResults?.continuation ?: return
@@ -600,16 +644,22 @@ class SearchViewModel(
         }
     }
 
+    private fun catalogItems(items: List<YTItem>): List<YTItem> {
+        val visible = BlockedContent.filterItems(items)
+        if (!enableWeb) return visible
+        return visible.map { if (it is SongItem && !it.isLocal) it.copy(catalog = SongCatalog.YT_MUSIC) else it }
+    }
+
     private fun SearchSummaryPage.withoutBlockedSongs(): SearchSummaryPage =
         copy(
             summaries =
                 summaries.mapNotNull { summary ->
-                    val items = BlockedContent.filterItems(summary.items)
+                    val items = catalogItems(summary.items)
                     if (items.isEmpty()) null else summary.copy(items = items)
                 },
         )
 
-    private fun SearchResultPage.withoutBlockedItems(): SearchResultPage = copy(items = BlockedContent.filterItems(items))
+    private fun SearchResultPage.withoutBlockedItems(): SearchResultPage = copy(items = catalogItems(items))
 
     @Serializable
     private data class PersistedSearchItems(
@@ -617,6 +667,7 @@ class SearchViewModel(
     )
 
     fun resetSearch() {
+        if (enableWeb) web.reset()
         suggestionsJob?.cancel()
         searchJob?.cancel()
         filterJob?.cancel()
@@ -652,6 +703,7 @@ class SearchViewModel(
     }
 
     fun close() {
+        if (enableWeb) web.reset()
         sessionJob?.cancel()
         suggestionsJob?.cancel()
         searchJob?.cancel()
@@ -662,6 +714,8 @@ class SearchViewModel(
     }
 
     data class SearchUiState(
+        val catalog: SongCatalog? = null,
+        val web: WebResults = WebResults(),
         val query: String = "",
         val isSearching: Boolean = false,
         val isQuerySubmitted: Boolean = false,

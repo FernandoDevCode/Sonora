@@ -317,6 +317,18 @@ fun SearchScreen(
         }
     }
 
+    fun playResult(
+        item: SongItem,
+        startVideo: Boolean,
+    ) {
+        searchViewModel.shared.addPlayedSearchSong(item)
+        val webQueue =
+            searchUiState.web.songs
+                .takeIf { item.requiresExactVideo }
+                .orEmpty()
+        playSong(item, playerConnection, scope, songs = webQueue, startVideo = startVideo && !item.requiresExactVideo)
+    }
+
     val submitSearch: (String) -> Unit = { searchText ->
         val normalized = searchText.trim()
         if (normalized.isNotEmpty()) {
@@ -435,22 +447,20 @@ fun SearchScreen(
                                 )
                             },
                         text = searchScreenText(),
+                        onCatalogSelected = searchViewModel.shared::selectCatalog,
+                        onWebPage = searchViewModel.shared::loadWebPage,
                         onQueryChange = searchViewModel.shared::onQueryChange,
                         onSearch = submitSearch,
                         onBack = returnToMainSearch,
                         onVideoItemClick = { item ->
                             dismissKeyboardAndFocus()
-                            if (item is SongItem) {
-                                searchViewModel.shared.addPlayedSearchSong(item)
-                                playSong(item, playerConnection, scope, startVideo = true)
-                            }
+                            if (item is SongItem) playResult(item, startVideo = true)
                         },
                         onItemClick = { item ->
                             dismissKeyboardAndFocus()
                             when (item) {
                                 is SongItem -> {
-                                    searchViewModel.shared.addPlayedSearchSong(item)
-                                    playSong(item, playerConnection, scope)
+                                    playResult(item, startVideo = false)
                                 }
 
                                 is AlbumItem -> {

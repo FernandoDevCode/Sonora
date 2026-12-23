@@ -10,6 +10,7 @@ import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import com.metrolist.shared.model.SongCatalog
 import kotlinx.datetime.LocalDateTime
 
 @Entity(
@@ -43,4 +44,5 @@ data class Event(
     // The device's UTC offset when a local play was recorded; null when the play's local time is unknown.
     val utcOffsetMinutes: Int? = null,
     val playlistId: String? = null,
+    val catalog: SongCatalog? = null,
 )

@@ -9,6 +9,7 @@ import com.metrolist.shared.db.entities.HistoryProvenance
 import com.metrolist.shared.db.entities.HistorySnapshot
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongCatalog
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
@@ -62,6 +63,7 @@ data class StoredHistoryRow(
     val albumId: String? = null,
     val remoteDateLabel: String? = null,
     val remoteOrder: Int = 0,
+    val catalog: SongCatalog? = null,
 )
 
 data class HistoryTotals(
@@ -477,6 +479,7 @@ suspend fun MusicDatabase.recordHistoryPlay(
                     remoteAccountKey = remoteAccountKey,
                     remoteOrder = remoteOrder,
                     utcOffsetMinutes = utcOffsetMinutes,
+                    catalog = song.catalog,
                     playlistId = song.queuePlaylistId.takeIf { source == "LOCAL" },
                 ),
             )
@@ -519,6 +522,7 @@ internal fun HistoryRow.toStoredHistoryRow(): StoredHistoryRow {
         duration = if (hasSnapshot) row.snapshotDuration else row.duration?.takeIf { it > 0 },
         thumbnailUrl = if (hasSnapshot) row.snapshotThumbnailUrl else row.thumbnailUrl,
         playedAt = event.timestamp.toInstant(TimeZone.UTC).toEpochMilliseconds(),
+        catalog = event.catalog,
         source = event.source,
         remoteDateLabel = event.remoteDateLabel,
         remoteOrder = event.remoteOrder,

@@ -92,6 +92,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.all
+import com.metrolist.shared.generated.resources.catalog_youtube
+import com.metrolist.shared.generated.resources.catalog_yt_music
 import com.metrolist.shared.generated.resources.clearing_search_history
 import com.metrolist.shared.generated.resources.clearing_search_history_progress
 import com.metrolist.shared.generated.resources.explicit
@@ -100,7 +103,9 @@ import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.saved
 import com.metrolist.shared.generated.resources.search_load_more_failed
+import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.search_online_failed
+import com.metrolist.shared.generated.resources.show_more
 import com.metrolist.shared.generated.resources.song_type
 import com.metrolist.shared.generated.resources.youtube_request_failed
 import com.metrolist.shared.model.AlbumItem
@@ -112,6 +117,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummary
+import com.metrolist.shared.model.SongCatalog
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
@@ -260,6 +266,8 @@ fun SearchContent(
     onMixClick: (YTItem) -> Unit = {},
     itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
     onAlbumPlay: ((AlbumItem) -> Unit)? = null,
+    onCatalogSelected: ((SongCatalog?) -> Unit)? = null,
+    onWebPage: () -> Unit = {},
 ) {
     val query = uiState.query
     val isQuerySubmitted = uiState.isQuerySubmitted
@@ -315,7 +323,15 @@ fun SearchContent(
                     }
 
                     SearchPresentation.RESULTS -> {
+                        val webState = rememberLazyListState()
+                        val combinedState = rememberLazyListState()
+                        LaunchedEffect(uiState.query) {
+                            webState.scrollToItem(0)
+                            combinedState.scrollToItem(0)
+                        }
                         SearchResultsList(
+                            onCatalogSelected = onCatalogSelected,
+                            onWebPage = onWebPage,
                             uiState = uiState,
                             onFilterSelected = onFilterSelected,
                             onItemClick = if (uiState.selectedFilter == SearchFilter.VIDEO) onVideoItemClick else onItemClick,
@@ -328,7 +344,12 @@ fun SearchContent(
                             currentSongId = currentSongId,
                             isPlaying = isPlaying,
                             text = text,
-                            listState = listState,
+                            listState =
+                                when {
+                                    onCatalogSelected == null || uiState.catalog == SongCatalog.YT_MUSIC -> listState
+                                    uiState.catalog == SongCatalog.YOUTUBE -> webState
+                                    else -> combinedState
+                                },
                             bottomContentPadding = contentPadding.calculateBottomPadding(),
                             isWide = isWide,
                             onArtistClick = onArtistClick,
@@ -1003,7 +1024,23 @@ private fun searchListItemShape(
     }
 
 @Composable
+internal fun CatalogChips(
+    catalog: SongCatalog?,
+    onSelect: (SongCatalog?) -> Unit,
+) {
+    ChipShelf(
+        options = SongCatalog.entries,
+        selectedOption = catalog,
+        allLabel = stringResource(Res.string.all),
+        onSelectionChange = onSelect,
+        label = { stringResource(if (it == SongCatalog.YOUTUBE) Res.string.catalog_youtube else Res.string.catalog_yt_music) },
+    )
+}
+
+@Composable
 private fun SearchResultsList(
+    onCatalogSelected: ((SongCatalog?) -> Unit)?,
+    onWebPage: () -> Unit,
     uiState: SearchUiState,
     onFilterSelected: (SearchFilter?) -> Unit,
     onItemClick: (YTItem) -> Unit,
@@ -1048,11 +1085,14 @@ private fun SearchResultsList(
         hasSearched && !isSearching && !uiState.searchFailed &&
             if (showingFilteredResults) filteredItems.isEmpty() && filteredResults.continuation == null else allResultsEmpty
 
-    LaunchedEffect(selectedFilter, filteredResults?.continuation, filteredItems.size, isLoadingMore, uiState.loadMoreFailed) {
+    val webOnly = uiState.catalog == SongCatalog.YOUTUBE
+    LaunchedEffect(webOnly, selectedFilter, filteredResults?.continuation, filteredItems.size, isLoadingMore, uiState.loadMoreFailed) {
         snapshotFlow {
             listState.layoutInfo.totalItemsCount > 0 && !listState.canScrollForward
         }.distinctUntilChanged().collect { atEnd ->
-            if (atEnd && showingFilteredResults && filteredResults.continuation != null && !isLoadingMore && !uiState.loadMoreFailed) {
+            if (!webOnly && atEnd && showingFilteredResults && filteredResults.continuation != null && !isLoadingMore &&
+                !uiState.loadMoreFailed
+            ) {
                 onLoadMore()
             }
         }
@@ -1073,6 +1113,68 @@ private fun SearchResultsList(
             Spacer(Modifier.height(12.dp))
         }
 
+        if (onCatalogSelected != null && uiState.catalog != SongCatalog.YT_MUSIC) {
+            val web = uiState.web
+            if (!webOnly && web.songs.isNotEmpty()) {
+                item(key = "web_shelf") {
+                    SearchResultGroup(
+                        items = web.songs,
+                        title = stringResource(Res.string.catalog_youtube),
+                        text = text,
+                        currentSongId = currentSongId,
+                        isPlaying = isPlaying,
+                        onItemClick = onItemClick,
+                        onVideoItemClick = onItemClick,
+                        onItemLongClick = onItemLongClick,
+                        onSongSave = onSongSave,
+                        onPlaylistPlay = onPlaylistPlay,
+                        isWide = isWide,
+                    )
+                }
+            } else if (webOnly) {
+                itemsIndexed(web.songs, key = { _, song -> "web_${song.id}" }) { _, song ->
+                    itemContainer(song) {
+                        SearchResultItem(
+                            item = song,
+                            textData = text,
+                            currentSongId = currentSongId,
+                            isPlaying = isPlaying,
+                            onClick = { onItemClick(song) },
+                            onMenuClick = { onItemLongClick(song) },
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                            isWide = isWide,
+                        )
+                    }
+                }
+            }
+            item(key = "web_status") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (!webOnly && web.songs.isEmpty()) SectionHeader(stringResource(Res.string.catalog_youtube), isWide = isWide)
+                    when {
+                        web.loading -> {
+                            Text(stringResource(Res.string.loading))
+                        }
+
+                        web.failed -> {
+                            Text(stringResource(Res.string.youtube_request_failed))
+                            TextButton(onClick = onWebPage) { Text(stringResource(Res.string.retry)) }
+                        }
+
+                        web.hasMore -> {
+                            TextButton(onClick = onWebPage) { Text(stringResource(Res.string.show_more)) }
+                        }
+
+                        web.songs.isEmpty() -> {
+                            Text(stringResource(Res.string.search_no_results))
+                        }
+                    }
+                }
+            }
+            if (webOnly) return@DragScrollableColumn
+            item(key = "music_header") {
+                SectionHeader(stringResource(Res.string.catalog_yt_music), isWide = isWide)
+            }
+        }
         item(key = "search_filter_chips") {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()) {
@@ -1372,7 +1474,7 @@ private fun TopResultCard(
                                             mainItem.monthlyListeners?.let {
                                                 monthlyAudienceText(it, text.monthlyAudienceShort)
                                             } ?: mainItem.subscribers,
-                                        ).joinToString(" • "),
+                                        ).joinToString(" Ã¢â‚¬Â¢ "),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -1522,7 +1624,7 @@ private fun TopResultCard(
                                                 mainItem.monthlyListeners?.let {
                                                     monthlyAudienceText(it, text.monthlyAudienceShort)
                                                 } ?: mainItem.subscribers,
-                                            ).joinToString(" • "),
+                                            ).joinToString(" Ã¢â‚¬Â¢ "),
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -1632,7 +1734,7 @@ private fun TopResultCard(
                                                     color = subtitleColor,
                                                 )
                                                 Text(
-                                                    text = " • ",
+                                                    text = " Ã¢â‚¬Â¢ ",
                                                     style = subtitleStyle,
                                                     color = subtitleColor,
                                                 )
@@ -1650,11 +1752,11 @@ private fun TopResultCard(
                                                     listOfNotNull(
                                                         mainItem.duration?.let { formatDuration(it * 1000) },
                                                         mainItem.playCountText,
-                                                    ).joinToString(" • ")
+                                                    ).joinToString(" Ã¢â‚¬Â¢ ")
                                                 if (suffix.isNotEmpty()) {
                                                     FittingText(
-                                                        text = " • $suffix",
-                                                        compactText = " • ${suffix.withoutPlaybackCountLabel()}",
+                                                        text = " Ã¢â‚¬Â¢ $suffix",
+                                                        compactText = " Ã¢â‚¬Â¢ ${suffix.withoutPlaybackCountLabel()}",
                                                         style = subtitleStyle,
                                                         color = subtitleColor,
                                                     )
@@ -1901,10 +2003,10 @@ private fun TopResultItem(
                         listOfNotNull(
                             item.duration?.let { formatDuration(it * 1000) },
                             item.playCountText,
-                        ).joinToString(" • ")
+                        ).joinToString(" Ã¢â‚¬Â¢ ")
 
                     if (metadata.isNotEmpty()) {
-                        val separator = if (artists.isEmpty()) "" else " • "
+                        val separator = if (artists.isEmpty()) "" else " Ã¢â‚¬Â¢ "
                         FittingText(
                             text = "$separator$metadata",
                             compactText = "$separator${metadata.withoutPlaybackCountLabel()}",
@@ -2220,14 +2322,14 @@ private fun searchItemSubtitle(
                 item.artists.displayNames().takeIf { it.isNotBlank() },
                 item.duration?.let { formatDuration(it * 1000) },
                 item.playCountText,
-            ).joinToString(" ·\u00a0")
+            ).joinToString(" Ã‚Â·\u00a0")
         }
 
         is AlbumItem -> {
             listOfNotNull(
                 item.artists.displayNames().takeIf { it.isNotBlank() },
                 item.year,
-            ).joinToString(" ·\u00a0")
+            ).joinToString(" Ã‚Â·\u00a0")
         }
 
         is ArtistItem -> {
@@ -2235,11 +2337,11 @@ private fun searchItemSubtitle(
         }
 
         is PlaylistItem -> {
-            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.songCount).joinToString(" ·\u00a0")
+            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.songCount).joinToString(" Ã‚Â·\u00a0")
         }
 
         is PodcastItem -> {
-            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.episodeCount).joinToString(" ·\u00a0")
+            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.episodeCount).joinToString(" Ã‚Â·\u00a0")
         }
 
         is EpisodeItem -> {
@@ -2247,7 +2349,7 @@ private fun searchItemSubtitle(
                 item.author?.displayName,
                 item.publishDateText,
                 item.duration?.let { formatDuration(it * 1000) },
-            ).joinToString(" ·\u00a0")
+            ).joinToString(" Ã‚Â·\u00a0")
         }
 
         else -> {
@@ -2269,7 +2371,7 @@ private fun quickSearchItemSubtitle(
             is EpisodeItem -> text.episode
             else -> null
         }
-    return listOfNotNull(type, searchItemSubtitle(item, text).takeIf { it.isNotBlank() }).joinToString(" ·\u00a0")
+    return listOfNotNull(type, searchItemSubtitle(item, text).takeIf { it.isNotBlank() }).joinToString(" Ã‚Â·\u00a0")
 }
 
 @Composable
