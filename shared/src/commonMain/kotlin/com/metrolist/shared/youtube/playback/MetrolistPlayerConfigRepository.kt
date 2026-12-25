@@ -1,39 +1,26 @@
 package com.metrolist.shared.youtube.playback
 
 import com.metrolist.innertubex.cipher.PlayerConfigRepository
-import com.metrolist.shared.settings.Settings
 
+// Use the bundled InnerTubeX configuration only, even after importing older preferences.
 object MetrolistPlayerConfigRepository : PlayerConfigRepository {
-    // Hints only load from the MetrolistGroup/faraday registry; the library rejects every other source.
-    override val enabled: Boolean = true
-
-    override val sourceUrl: String
-        get() = Settings.shared.githubNTransformConfigUrl
-
-    override val defaultSourceUrl: String
-        get() = Settings.DEFAULT_FARADAY_PLAYER_CONFIG_URL
+    override val enabled: Boolean = false
+    override val sourceUrl: String = ""
+    override val defaultSourceUrl: String = ""
 
     override var cachedJson: String
-        get() = Settings.shared.playerConfigRemoteJson
-        set(value) {
-            Settings.shared.playerConfigRemoteJson = value
-        }
+        get() = ""
+        set(_) {}
 
     override var cachedAtMs: Long
-        get() = Settings.shared.playerConfigRemoteFetchedAt
-        set(value) {
-            Settings.shared.playerConfigRemoteFetchedAt = value
-        }
+        get() = 0L
+        set(_) {}
 
     override var cachedSourceUrl: String
-        get() = Settings.shared.playerConfigRemoteSourceUrl
-        set(value) {
-            Settings.shared.playerConfigRemoteSourceUrl = value
-        }
+        get() = ""
+        set(_) {}
 
     override var cachedEtag: String
-        get() = Settings.shared.playerConfigRemoteEtag
-        set(value) {
-            Settings.shared.playerConfigRemoteEtag = value
-        }
+        get() = ""
+        set(_) {}
 }

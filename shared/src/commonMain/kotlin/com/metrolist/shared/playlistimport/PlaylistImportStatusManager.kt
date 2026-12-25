@@ -18,7 +18,16 @@ data class ActivePlaylistImport(
         get() = state !is ImportProgressState.Completed && state !is ImportProgressState.Failed && state !is ImportProgressState.Cancelled
 }
 
+// Keep only counts after the notification disappears, never track names or account details.
+data class PlaylistImportReport(
+    val requested: Int,
+    val matched: Int,
+    val added: Int,
+)
+
 object PlaylistImportStatusManager {
+    private val lastReport = MutableStateFlow<PlaylistImportReport?>(null)
+    val report: StateFlow<PlaylistImportReport?> = lastReport.asStateFlow()
     private val lock = SynchronizedObject()
     private val _activeImport = MutableStateFlow<ActivePlaylistImport?>(null)
     val activeImport: StateFlow<ActivePlaylistImport?> = _activeImport.asStateFlow()
@@ -31,6 +40,7 @@ object PlaylistImportStatusManager {
     ): String =
         synchronized(lock) {
             val id = (++idCounter).toString()
+            lastReport.value = null
             val previous = _activeImport.value
             _activeImport.value =
                 ActivePlaylistImport(
@@ -62,7 +72,11 @@ object PlaylistImportStatusManager {
     ): Unit =
         synchronized(lock) {
             val current = _activeImport.value ?: return@synchronized
-            if (current.id == id && current.isRunning) _activeImport.value = current.copy(state = state)
+            if (current.id != id || !current.isRunning) return@synchronized
+            if (state is ImportProgressState.Completed) {
+                lastReport.value = PlaylistImportReport(state.totalSourceTracks, state.resolvedTracks, state.importedTracks)
+            }
+            _activeImport.value = current.copy(state = state)
         }
 
     fun complete(

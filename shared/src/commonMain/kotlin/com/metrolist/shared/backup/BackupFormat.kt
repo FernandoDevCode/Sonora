@@ -3,7 +3,9 @@ package com.metrolist.shared.backup
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.MIGRATION_44_45_DATA_SQL
 import com.metrolist.shared.db.MIGRATION_45_46_SQL
+import com.metrolist.shared.model.SongItem
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 @Serializable
 data class BackupManifest(
@@ -76,6 +78,18 @@ fun BackupManifest.requireSupportedFormat() {
     if (formatVersion !in 1..BackupManifest.CURRENT_FORMAT_VERSION) {
         throw BackupValidationException(BackupValidationFailure.UNSUPPORTED_FORMAT, message = "Unsupported backup format")
     }
+}
+
+// Use the same decoding policy as SongLikeState. An unreadable list must not
+// silently turn into an empty library when the app restarts.
+internal fun validateLikedSongsBackup(value: String) {
+    val valid =
+        try {
+            Json.decodeFromString<List<SongItem>>(value).all { it.id.isNotBlank() }
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    require(valid) { "Invalid saved songs in backup" }
 }
 
 fun shouldMigrateDatabaseLikes(settingKeys: Set<String>?): Boolean = LIKED_SONGS_SETTING_KEY !in settingKeys.orEmpty()

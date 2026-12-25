@@ -11,6 +11,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.settings.SettingsPageId
+import com.metrolist.shared.utils.asLocalAppLink
 import com.metrolist.shared.utils.parseYouTubePodcastId
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
@@ -179,7 +180,7 @@ private fun partyInvitation(code: String?): MobileDeepLink? =
     }
 
 internal fun resolveMobilePodcastBrowseLink(value: String): MobileRoute.Podcast? {
-    val link = value.trim()
+    val link = value.trim().asLocalAppLink()
     if (link.startsWith("metrolist://", ignoreCase = true)) {
         // Explicit app routes keep their own destination/id; "open" just wraps a media link.
         val path = link.substringAfter("://").trimStart('/').substringBefore('?')
@@ -191,9 +192,10 @@ internal fun resolveMobilePodcastBrowseLink(value: String): MobileRoute.Podcast?
 internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
     parseListenTogetherInvitation(callback)?.let { return MobileDeepLink.Destination(MobileRoute.ListenTogether(it)) }
     resolveMobilePodcastBrowseLink(callback)?.let { return MobileDeepLink.Destination(it) }
-    val uri = runCatching { Url(callback.replace("metrolist://", "https://app.metrolist/")) }.getOrNull()
-    val path = uri?.encodedPath?.trim('/') ?: callback.removePrefix("metrolist://").substringBefore('?').trim('/')
-    if (!callback.startsWith("metrolist://")) {
+    val localLink = callback.asLocalAppLink()
+    val uri = runCatching { Url(localLink.replace("metrolist://", "https://app.metrolist/")) }.getOrNull()
+    val path = uri?.encodedPath?.trim('/') ?: localLink.removePrefix("metrolist://").substringBefore('?').trim('/')
+    if (!localLink.startsWith("metrolist://")) {
         val host = uri?.host?.lowercase()?.removeSuffix(".")
         val isMetrolistHost =
             uri?.protocol == URLProtocol.HTTPS && (host == "metrolist.cc" || host?.endsWith(".metrolist.cc") == true)

@@ -121,6 +121,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -272,6 +273,8 @@ import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.theme.LocalPlayerDarkThemeColorScheme
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
+import com.metrolist.shared.ui.theme.sonoraTitle
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -2713,7 +2716,17 @@ fun PlayerScreen(
                                                                             boundsTransform = albumArtBoundsTransform,
                                                                             clipInOverlayDuringTransition = OverlayClip(albumArtShape),
                                                                         ).aspectRatio(1f)
-                                                                        .clip(albumArtShape),
+                                                                        .then(
+                                                                            if (LocalSonoraMobile.current) {
+                                                                                Modifier.shadow(
+                                                                                    14.dp,
+                                                                                    albumArtShape,
+                                                                                    clip = false,
+                                                                                )
+                                                                            } else {
+                                                                                Modifier
+                                                                            },
+                                                                        ).clip(albumArtShape),
                                                             ) {
                                                                 CrossfadeArtwork(
                                                                     animate = LocalPlayerContentActive.current,
@@ -2879,7 +2892,7 @@ fun PlayerScreen(
                                                             if (usesCanvasThumbnail || compactLyrics) {
                                                                 MaterialTheme.typography.titleMedium
                                                             } else {
-                                                                MaterialTheme.typography.titleLarge
+                                                                sonoraTitle(MaterialTheme.typography.titleLarge)
                                                             },
                                                         fontWeight = FontWeight.Bold,
                                                         color = textBackgroundColor,
@@ -2907,7 +2920,7 @@ fun PlayerScreen(
                                                         onNavigateToArtist = onNavigateToArtist,
                                                         iterations = if (LocalPlayerContentActive.current) 1 else 0,
                                                         style =
-                                                            if (usesCanvasThumbnail || compactLyrics) {
+                                                            if (usesCanvasThumbnail || compactLyrics || LocalSonoraMobile.current) {
                                                                 MaterialTheme.typography.bodyMedium
                                                             } else {
                                                                 MaterialTheme.typography.titleMedium
@@ -3206,12 +3219,26 @@ fun PlayerScreen(
                                                             hapticManager.perform(HapticEvent.PRESS)
                                                             viewModel.nextTrack()
                                                         },
-                                                        showLabels = true,
+                                                        showLabels = !LocalSonoraMobile.current,
+                                                        useSonoraTransport = LocalSonoraMobile.current,
                                                         sideButtonContainerColor = sideButtonContainerColor,
-                                                        sideButtonContentColor = sideButtonContentColor,
+                                                        sideButtonContentColor =
+                                                            if (LocalSonoraMobile.current) {
+                                                                textBackgroundColor
+                                                            } else {
+                                                                sideButtonContentColor
+                                                            },
                                                         useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                                         modifier = Modifier.fillMaxWidth(),
-                                                        buttonHeight = primaryControlSize,
+                                                        buttonHeight =
+                                                            if (LocalSonoraMobile.current) {
+                                                                minOf(
+                                                                    64.dp,
+                                                                    primaryControlSize,
+                                                                )
+                                                            } else {
+                                                                primaryControlSize
+                                                            },
                                                         playPauseFocusRequester = playPauseFocusRequester,
                                                     )
                                                 }

@@ -530,9 +530,10 @@ fun PlayerMenu(
                                                                                 Toast.LENGTH_SHORT,
                                                                             ).show()
                                                                         if (ok) downloadRefreshKey++
+                                                                        // Dismissing earlier cancels the permission callback.
+                                                                        onDismiss()
                                                                     }
                                                                 }
-                                                                onDismiss()
                                                             }
                                                         }
                                                     },

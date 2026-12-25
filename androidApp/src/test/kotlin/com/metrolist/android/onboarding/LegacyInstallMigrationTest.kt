@@ -22,6 +22,7 @@ class LegacyInstallMigrationTest {
             "6d6fbb8ee43f3a034805108cff296cb0",
             "c22dd17615df8590dbde079d295d435b",
             "aaf3870d956fad2ee273a66334655711",
+            "e7d3143ce9cc8a5b1ec1bd8eae4e6c5a",
         ).forEach { assertTrue(LegacyInstallMigration.isSupportedDatabaseIdentityHash(it)) }
         assertFalse(LegacyInstallMigration.isSupportedDatabaseIdentityHash("legacy-v13"))
     }

@@ -38,7 +38,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -76,15 +79,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.window.core.layout.WindowSizeClass
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.constants.WideNavigationRailExpandedWidth
@@ -294,6 +301,7 @@ fun <T> AdaptiveNavigationScaffold(
     modifier: Modifier = Modifier,
     navigationVisible: Boolean = true,
     floatingNavigation: Boolean = false,
+    sonoraNavigation: Boolean = false,
     floatingSeparateKey: T? = null,
     onFloatingNavigationHeightChanged: (Dp) -> Unit = {},
     onFloatingNavigationOccupiedHeightChanged: (Dp) -> Unit = {},
@@ -356,7 +364,10 @@ fun <T> AdaptiveNavigationScaffold(
             )
     val floatingBar = floatingNavigation && navigationSuiteType.isNavigationBar
     val slimBar = !floatingBar && navigationSuiteType.isShortNavigationBar
-    val customNavigation = desktopRail || floatingBar || slimBar
+    val sonoraBar =
+        sonoraNavigation && !floatingBar && navigationSuiteType == NavigationSuiteType.NavigationBar &&
+            layout.formFactor == AdaptiveFormFactor.TOUCH && visibleItems.size in 1..6
+    val customNavigation = desktopRail || floatingBar || slimBar || sonoraBar
     val density = LocalDensity.current
 
     // Keep the screen under one lookahead parent when navigation preferences or window size change.
@@ -390,7 +401,7 @@ fun <T> AdaptiveNavigationScaffold(
                         .fillMaxWidth()
                         .then(if (desktopRail) Modifier.background(MaterialTheme.colorScheme.surfaceContainer) else Modifier),
                 ) {
-                    Box(Modifier.fillMaxSize().then(if (floatingBar || slimBar) Modifier.clipToBounds() else Modifier)) {
+                    Box(Modifier.fillMaxSize().then(if (floatingBar || slimBar || sonoraBar) Modifier.clipToBounds() else Modifier)) {
                         // Custom navigation layouts use the same content color as a Material surface.
                         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
                     }
@@ -413,6 +424,9 @@ fun <T> AdaptiveNavigationScaffold(
                             )
                         }
                     }
+                }
+                if (sonoraBar && navigationVisible) {
+                    SonoraNavigationBar(visibleItems, selectedKey, onSelect, itemModifier)
                 }
                 if (slimBar) {
                     SlimNavigationBar(
@@ -768,5 +782,72 @@ private fun <T> EditingSidebarNavItem(
                     .size(24.dp)
                     .padding(start = 4.dp),
         )
+    }
+}
+
+@Composable
+private fun <T> SonoraNavigationBar(
+    items: List<AdaptiveNavigationItem<T>>,
+    selectedKey: T?,
+    onSelect: (T) -> Unit,
+    itemModifier: @Composable (T) -> Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.background)
+            .windowInsetsPadding(ShortNavigationBarDefaults.windowInsets)
+            .padding(horizontal = 8.dp)
+            .selectableGroup(),
+    ) {
+        items.forEach { item ->
+            val selected = item.key == selectedKey
+            val ink = if (selected) colors.onBackground else colors.onSurfaceVariant
+            val dark = colors.background.luminance() < 0.5f
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .then(itemModifier(item.key))
+                        .selectable(selected, role = Role.Tab) { onSelect(item.key) }
+                        .heightIn(min = 62.dp)
+                        .padding(top = 7.dp, bottom = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Box(
+                    Modifier.size(42.dp, 29.dp).background(
+                        if (selected && !dark) ink.copy(alpha = 0.10f) else Color.Transparent,
+                        RoundedCornerShape(12.dp),
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val screen = item.key as? Screen
+                    if (screen != null && screen != Screen.Liked && screen != Screen.EasterEgg) {
+                        SonoraTabGlyph(screen, selected, ink, colors.background, dark)
+                    } else {
+                        Icon(
+                            imageVector = if (selected) item.selectedIcon else item.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                            tint = ink,
+                        )
+                    }
+                }
+                Text(
+                    item.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 10.sp),
+                    lineHeight = 16.sp,
+                    letterSpacing = 0.sp,
+                    softWrap = false,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }

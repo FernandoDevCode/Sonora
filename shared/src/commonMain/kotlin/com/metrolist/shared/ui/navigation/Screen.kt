@@ -29,6 +29,12 @@ sealed class Screen : NavKey {
     data object Search : Screen()
 
     @Serializable
+    data object Radio : Screen()
+
+    @Serializable
+    data object Liked : Screen()
+
+    @Serializable
     data object EasterEgg : Screen()
 
     @Serializable

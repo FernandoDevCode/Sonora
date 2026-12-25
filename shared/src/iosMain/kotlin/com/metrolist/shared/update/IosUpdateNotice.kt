@@ -36,6 +36,7 @@ private const val CHECK_INTERVAL_MS = 60 * 60 * 1_000L
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun IosUpdateNotice() {
+    if (LATEST_RELEASE_URL.isBlank()) return
     var release by remember { mutableStateOf<LatestRelease?>(null) }
     LaunchedEffect(Unit) {
         val settings = Settings.shared

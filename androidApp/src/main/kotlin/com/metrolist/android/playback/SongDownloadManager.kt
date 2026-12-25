@@ -17,6 +17,7 @@ import android.system.OsConstants
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.metrolist.android.BuildConfig
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.innertubex.extraction.ContentHints
@@ -678,8 +679,8 @@ class SongDownloadManager(
     companion object {
         const val CHANNEL_ID = "downloads"
         const val COMPLETION_CHANNEL_ID = "downloads_completed"
-        const val ACTION_PAUSE_ALL = "com.metrolist.android.action.DOWNLOAD_PAUSE_ALL"
-        const val ACTION_RESUME_ALL = "com.metrolist.android.action.DOWNLOAD_RESUME_ALL"
+        const val ACTION_PAUSE_ALL = "${BuildConfig.APPLICATION_ID}.action.DOWNLOAD_PAUSE_ALL"
+        const val ACTION_RESUME_ALL = "${BuildConfig.APPLICATION_ID}.action.DOWNLOAD_RESUME_ALL"
         const val NOTIFICATION_ID = 19_999
         private const val COMPLETION_NOTIFICATION_ID = 20_000
         internal const val PAUSED_NOTIFICATION_ID = 20_001

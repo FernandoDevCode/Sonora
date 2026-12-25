@@ -7,8 +7,12 @@ private val youtubeVideoId = Regex("^[A-Za-z0-9_-]+$")
 private val listenTogetherRoomCode = Regex("^[A-Za-z0-9]{8}$")
 private val partyCodePattern = Regex("^[A-Za-z0-9_-]{1,64}$")
 
+// Route Sonora links through the same local parser as older, saved deep links.
+internal fun String.asLocalAppLink(): String =
+    if (startsWith("sonora://", ignoreCase = true)) "metrolist://" + substringAfter("://") else this
+
 fun normalizeMetrolistShareUrl(text: String): String {
-    val trimmed = text.trim()
+    val trimmed = text.trim().asLocalAppLink()
     if (trimmed.startsWith("metrolist://", ignoreCase = true)) {
         val afterScheme = trimmed.substring("metrolist://".length).trimStart('/')
         if (afterScheme.startsWith("open?", ignoreCase = true)) {
@@ -85,6 +89,7 @@ fun extractListenTogetherRoomCode(value: String?): String? {
             .removeSurrounding("\"")
             .removeSurrounding("'")
             .trim()
+            .asLocalAppLink()
     if (trimmed.isEmpty()) return null
 
     val target =

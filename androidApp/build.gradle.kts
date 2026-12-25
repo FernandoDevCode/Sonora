@@ -34,6 +34,20 @@ import javax.xml.transform.dom.DOMSource
 import javax.xml.transform.stream.StreamResult
 
 @CacheableTask
+abstract class GenerateSonoraShortcuts : DefaultTask() {
+    @get:Input abstract val applicationId: Property<String>
+    @get:Input abstract val template: Property<String>
+    @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val file = outputDirectory.file("xml-v25/shortcuts.xml").get().asFile
+        file.parentFile.mkdirs()
+        file.writeText(template.get().replace("@@APPLICATION_ID@@", applicationId.get()))
+    }
+}
+
+@CacheableTask
 abstract class GenerateAndroidStringsTask : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -183,7 +197,6 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.sentry.android)
 }
 
 java {
@@ -196,10 +209,7 @@ composeCompiler {
     includeTraceMarkers.set(false)
 }
 
-val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN").filter(String::isNotBlank)
 val appVersion = providers.gradleProperty("appVersion").get()
-// Match isCrashReportingAvailable. Nightlies never initialize Sentry.
-val includeCrashReporting = '+' !in appVersion
 val bundledLanguageXmlFactory =
     XMLInputFactory.newInstance().apply {
         setProperty(XMLInputFactory.SUPPORT_DTD, false)
@@ -247,34 +257,6 @@ val bundledLanguageTags =
         .toList()
         .also { require(it.isNotEmpty()) { "No bundled language resources were found" } }
 
-sentry {
-    // The plugin starts telemetry for the whole build when it configures standardRelease.
-    telemetry.set(gradle.startParameter.taskNames.none { it.contains("foss", ignoreCase = true) })
-    includeProguardMapping.set(true)
-    includeSourceContext.set(sentryAuthToken.isPresent)
-    autoUploadSourceContext.set(sentryAuthToken.isPresent)
-    autoUploadProguardMapping.set(sentryAuthToken.isPresent)
-    uploadNativeSymbols.set(sentryAuthToken.isPresent)
-    autoUploadNativeSymbols.set(sentryAuthToken.isPresent)
-    additionalSourceDirsForSourceContext.set(
-        setOf(
-            rootProject.file("shared/src/commonMain/kotlin").absolutePath,
-            rootProject.file("shared/src/androidMain/kotlin").absolutePath,
-        ),
-    )
-    autoInstallation {
-        enabled.set(false)
-    }
-    ignoredBuildTypes.set(setOf("debug", "benchmark"))
-    // The foss flavor ships without Sentry, so it is ignored by flavor rather than by build type.
-    ignoredFlavors.set(setOf("foss"))
-    if (!includeCrashReporting) ignoredBuildTypes.add("release")
-    tracingInstrumentation.enabled.set(false)
-    org.set("metrolistgroup")
-    projectName.set("metrolist-kmp")
-    authToken.set(sentryAuthToken)
-}
-
 android {
     namespace = "com.metrolist.android"
     compileSdk {
@@ -294,7 +276,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.metrolist.music"
+        applicationId = "io.github.fernandodevcode.sonora"
         minSdk = 24
         targetSdk = 37
         versionCode = 157
@@ -303,8 +285,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
 
-        buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
-        buildConfigField("Boolean", "UPDATER_ENABLED", "true")
+        // Sonora has no release feed yet. Never install a Metrolist release over this fork.
+        buildConfigField("Boolean", "UPDATER_ENABLED", "false")
         buildConfigField("String", "BUNDLED_LANGUAGE_TAGS", "\"${bundledLanguageTags.joinToString(",")}\"")
     }
 
@@ -365,6 +347,13 @@ android {
             matchingFallbacks += "release"
         }
         debug {
+            // Opt in locally to release optimizations with the existing internal package, key and no-op reporters.
+            if (providers.gradleProperty("sonoraOptimizedDebug").orNull == "true") {
+                isDebuggable = false
+                isMinifyEnabled = true
+                isShrinkResources = true
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            }
             applicationIdSuffix = ".debug"
             manifestPlaceholders["appLabel"] = "@string/app_name_debug"
         }
@@ -390,7 +379,7 @@ android {
                 .dir("generated/assets/copyAndroidMainComposeResourcesToAndroidAssets")
                 .get()
                 .asFile.absolutePath
-        // The debug source set holds the no-op Sentry reporters; the foss flavor ships without crash reporting.
+        // All Sonora variants use the local no-op reporters.
         getByName("foss").kotlin.directories += "src/debug/kotlin"
     }
 
@@ -466,14 +455,20 @@ androidComponents {
         variant.sources.res?.addGeneratedSourceDirectory(generateAndroidStrings, GenerateAndroidStringsTask::outputDirectory)
         variant.instrumentation.transformClassesWith(NavDisplayZIndexFallback::class.java, InstrumentationScope.ALL) {}
         variant.instrumentation.setAsmFramesComputationMode(FramesComputationMode.COMPUTE_FRAMES_FOR_INSTRUMENTED_METHODS)
-        // Debug builds and the foss flavor keep the no-op reporters from src/debug/kotlin, so only the
-        // shipping store builds take the crash-reporting implementations.
+        // Standard release and benchmark need the same no-op reporters as debug and foss.
         if (variant.flavorName == "standard" && variant.buildType != "debug") {
             val kotlinSources =
                 checkNotNull(variant.sources.kotlin) { "Kotlin sources are not registered for ${variant.name}" }
-            kotlinSources.addStaticSourceDirectory(if (includeCrashReporting) "src/sentry/kotlin" else "src/debug/kotlin")
+            kotlinSources.addStaticSourceDirectory("src/debug/kotlin")
         }
         val variantName = variant.name.replaceFirstChar(Char::uppercaseChar)
+        val shortcutsTemplate = providers.fileContents(layout.projectDirectory.file("src/main/shortcuts.xml")).asText
+        val shortcuts =
+            tasks.register<GenerateSonoraShortcuts>("generate${variantName}Shortcuts") {
+                applicationId.set(variant.applicationId)
+                template.set(shortcutsTemplate)
+            }
+        variant.sources.res?.addGeneratedSourceDirectory(shortcuts, GenerateSonoraShortcuts::outputDirectory)
         val verification =
             tasks.register<VerifyComposeResourcesTask>("verify${variantName}ComposeResources") {
                 apkDirectory.set(
@@ -518,7 +513,6 @@ dependencies {
     implementation(libs.lifecycle.process)
     implementation(libs.androidx.work.runtime)
     implementation(libs.shizuku.api)
-    implementation(libs.shizuku.provider)
     implementation(libs.material3)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.navigation3.runtime)
@@ -557,11 +551,6 @@ dependencies {
     implementation(libs.ktor.client.websockets)
     implementation(libs.okhttp)
     implementation(libs.splashscreen)
-
-    if (includeCrashReporting) {
-        standardReleaseImplementation(libs.sentry.android.ndk)
-        standardBenchmarkImplementation(libs.sentry.android.ndk)
-    }
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.junit4)

@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import com.metrolist.android.App
+import com.metrolist.android.BuildConfig
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.utils.launchAsync
 import kotlinx.coroutines.CancellationException
@@ -58,11 +59,11 @@ class MusicWidgetReceiver :
     }
 
     companion object {
-        const val ACTION_PLAY_PAUSE = "com.metrolist.music.widget.PLAY_PAUSE"
-        const val ACTION_LIKE = "com.metrolist.music.widget.LIKE"
-        const val ACTION_NEXT = "com.metrolist.music.widget.NEXT"
-        const val ACTION_PREVIOUS = "com.metrolist.music.widget.PREVIOUS"
-        const val ACTION_UPDATE_WIDGET = "com.metrolist.music.widget.UPDATE_WIDGET"
+        const val ACTION_PLAY_PAUSE = "${BuildConfig.APPLICATION_ID}.widget.PLAY_PAUSE"
+        const val ACTION_LIKE = "${BuildConfig.APPLICATION_ID}.widget.LIKE"
+        const val ACTION_NEXT = "${BuildConfig.APPLICATION_ID}.widget.NEXT"
+        const val ACTION_PREVIOUS = "${BuildConfig.APPLICATION_ID}.widget.PREVIOUS"
+        const val ACTION_UPDATE_WIDGET = "${BuildConfig.APPLICATION_ID}.widget.UPDATE_WIDGET"
     }
 }
 

@@ -164,7 +164,7 @@ private fun FinishActions(
             Text(stringResource(Res.string.onboarding_restore_backup), modifier = Modifier.padding(start = 10.dp))
         }
         Text(
-            stringResource(Res.string.onboarding_settings_hint),
+            onboardingAppText(Res.string.onboarding_settings_hint),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 12.dp),
         )

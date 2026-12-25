@@ -1099,6 +1099,7 @@ class ListenTogetherManagerLifecycleTest {
                 sessionPersistenceEnabled = false,
             )
         try {
+            manager.setServerUrl("wss://offline.example/ws")
             manager.setUsername("kept")
             assertTrue(manager.setPlaybackParticipationAllowed(false))
             assertFalse(manager.createRoom("ignored-create"))
@@ -1894,6 +1895,7 @@ class ListenTogetherManagerLifecycleTest {
                     reconnectDelayMillis = 60_000L,
                 )
             try {
+                manager.setServerUrl("wss://offline.example/ws")
                 val firstRetry =
                     async(start = CoroutineStart.UNDISPATCHED) {
                         manager.events.first { it is ListenTogetherEvent.Reconnecting }
@@ -2016,6 +2018,7 @@ class ListenTogetherManagerLifecycleTest {
                     reconnectDelayMillis = 60_000L,
                 )
             try {
+                manager.setServerUrl("wss://offline.example/ws")
                 val retries =
                     async(start = CoroutineStart.UNDISPATCHED) {
                         manager.events

@@ -1,6 +1,8 @@
 package com.metrolist.android.onboarding
 
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteDatabaseLockedException
 import androidx.room3.useReaderConnection
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.checkAndroidDatabaseVersion
@@ -22,6 +24,19 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34])
 class LegacyMigrationRecoveryTest {
+    @Test
+    fun transientReadFailureDoesNotResetCompletedSetup() {
+        val context = RuntimeEnvironment.getApplication()
+        OnboardingManager(context, false).complete()
+        repeat(3) {
+            val completed = OnboardingManager(context, false).isComplete
+            val legacy = LegacyInstallMigration.detectLegacyLibrary(completed) { throw SQLiteDatabaseLockedException() }
+            assertTrue(OnboardingManager(context, legacy).isComplete)
+        }
+        assertTrue(LegacyInstallMigration.detectLegacyLibrary(false) { throw SQLiteDatabaseLockedException() })
+        assertTrue(LegacyInstallMigration.detectLegacyLibrary(true) { throw SQLiteDatabaseCorruptException() })
+    }
+
     @Test
     fun unsupportedLegacyLibraryReopensRecoveryAfterCompletedSetup() =
         runBlocking {

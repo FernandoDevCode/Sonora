@@ -57,21 +57,10 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Required by the user-initiated updater in direct-distribution builds. -->
-    <uses-permission
-        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
-        tools:ignore="RequestInstallPackagesPolicy" />
-    <!-- Lets updates install without a prompt once Metrolist is its own installer (Android 12+). -->
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-
     <queries>
         <provider android:authorities="androidx.car.app.connection" />
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="discord" />
         </intent>
         <intent>
             <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
@@ -101,7 +90,7 @@
             android:value="8" />
         <meta-data
             android:name="androidx.car.app.TintableAttributionIcon"
-            android:resource="@drawable/ic_launcher_monochrome" />
+            android:resource="@drawable/sonora_icon_monochrome" />
         <!-- Media clients need exported artwork URIs; the provider checks callers and serves only approved artwork. -->
         <provider
             android:name="com.metrolist.android.playback.MediaArtworkProvider"
@@ -133,12 +122,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
-                <action android:name="com.metrolist.music.action.SEARCH" />
+                <action android:name="${applicationId}.action.SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
             <intent-filter>
-                <action android:name="com.metrolist.music.action.LIBRARY" />
+                <action android:name="${applicationId}.action.LIBRARY" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
@@ -152,27 +141,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="metrolist.cc" />
-                <data android:pathPrefix="/listen" />
-                <data android:pathPrefix="/party" />
-                <data android:pathPrefix="/watch" />
-                <data android:pathPrefix="/playlist" />
-                <data android:pathPrefix="/channel/" />
-                <data android:pathPrefix="/browse/" />
-                <data android:pathPrefix="/album/" />
-                <data android:pathPrefix="/artist/" />
-            </intent-filter>
 
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="metrolist" android:host="listen-together" />
+                <data android:scheme="sonora" android:host="listen-together" />
             </intent-filter>
 
             <intent-filter android:autoVerify="true">
@@ -216,16 +190,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="vnd.youtube" />
                 <data android:scheme="vnd.youtube.launch" />
-                <data android:scheme="metrolist" />
-            </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="metrolist-auth" />
-                <data android:host="discord" />
-                <data android:pathPrefix="/callback" />
+                <data android:scheme="sonora" />
             </intent-filter>
 
             <intent-filter>
@@ -946,26 +911,6 @@
             android:exported="false" />
 
         <receiver
-            android:name="com.metrolist.android.update.CrashUpdateInstallReceiver"
-            android:process=":crash"
-            android:exported="false" />
-        <receiver
-            android:name="com.metrolist.android.update.UpdateInstallReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-        <!-- Shizuku delivers its binder through this provider; the permission limits callers to the system. -->
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:enabled="true"
-            android:exported="true"
-            android:multiprocess="false"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-
-        <receiver
             android:name="com.metrolist.android.widget.MusicWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_music_player">
@@ -1075,7 +1020,7 @@
             android:theme="@android:style/Theme.NoDisplay"
             android:process=":crash">
             <intent-filter>
-                <action android:name="com.metrolist.music.action.CRASH_LOGS" />
+                <action android:name="${applicationId}.action.CRASH_LOGS" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

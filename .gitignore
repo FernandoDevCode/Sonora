@@ -23,6 +23,10 @@ local.properties
 .externalNativeBuild
 .cxx
 *.keystore
+*.p12
+*.pfx
+*.jks
+*.dpapi
 !debug.keystore
 
 # Desktop

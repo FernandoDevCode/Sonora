@@ -148,7 +148,6 @@ object AboutContributors {
                 name = "Nyx",
                 role = AboutContributorRole.ANDROID_LEAD,
                 githubHandle = "nyxiereal",
-                websiteUrl = "https://nyx.meowery.eu",
                 sponsorUrl = "https://github.com/sponsors/nyxiereal",
                 avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
             ),
@@ -240,13 +239,11 @@ data class AboutCommunityLink(
 
 val aboutCommunityLinks: List<AboutCommunityLink> =
     listOf(
-        AboutCommunityLink(AboutCommunityLinkKind.DISCORD, "https://discord.com/invite/zrdbeRG2Mt"),
-        AboutCommunityLink(AboutCommunityLinkKind.TELEGRAM, "https://t.me/metrolistapp"),
-        AboutCommunityLink(AboutCommunityLinkKind.REPOSITORY, "https://github.com/MetrolistGroup/Metrolist"),
+        AboutCommunityLink(AboutCommunityLinkKind.REPOSITORY, "https://github.com/FernandoDevCode/Sonora"),
     )
 
 val aboutLicenseLink: AboutCommunityLink =
-    AboutCommunityLink(AboutCommunityLinkKind.LICENSE, "https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE")
+    AboutCommunityLink(AboutCommunityLinkKind.LICENSE, "https://www.gnu.org/licenses/gpl-3.0.html")
 
 data class AboutScreenText(
     val title: String,

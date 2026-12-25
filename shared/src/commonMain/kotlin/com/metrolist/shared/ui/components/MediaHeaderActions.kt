@@ -80,6 +80,7 @@ import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 
@@ -273,7 +274,7 @@ fun CompactSearchBar(
 
     Surface(
         modifier = modifier.height(46.dp),
-        shape = RoundedCornerShape(100.dp),
+        shape = RoundedCornerShape(if (LocalSonoraMobile.current) 16.dp else 100.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
     ) {
         Row(

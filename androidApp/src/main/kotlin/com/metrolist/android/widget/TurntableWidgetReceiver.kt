@@ -9,6 +9,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.os.Bundle
+import com.metrolist.android.BuildConfig
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -41,9 +42,9 @@ class TurntableWidgetReceiver :
     ) = refreshPlayerWidgets(context, "turntable") { widgetManager.updateIdleTurntableWidgets(appWidgetIds) }
 
     companion object {
-        const val ACTION_TURNTABLE_PLAY_PAUSE = "com.metrolist.music.widget.TURNTABLE_PLAY_PAUSE"
-        const val ACTION_TURNTABLE_NEXT = "com.metrolist.music.widget.TURNTABLE_NEXT"
-        const val ACTION_TURNTABLE_PREVIOUS = "com.metrolist.music.widget.TURNTABLE_PREVIOUS"
-        const val ACTION_UPDATE_TURNTABLE_WIDGET = "com.metrolist.music.widget.UPDATE_TURNTABLE_WIDGET"
+        const val ACTION_TURNTABLE_PLAY_PAUSE = "${BuildConfig.APPLICATION_ID}.widget.TURNTABLE_PLAY_PAUSE"
+        const val ACTION_TURNTABLE_NEXT = "${BuildConfig.APPLICATION_ID}.widget.TURNTABLE_NEXT"
+        const val ACTION_TURNTABLE_PREVIOUS = "${BuildConfig.APPLICATION_ID}.widget.TURNTABLE_PREVIOUS"
+        const val ACTION_UPDATE_TURNTABLE_WIDGET = "${BuildConfig.APPLICATION_ID}.widget.UPDATE_TURNTABLE_WIDGET"
     }
 }

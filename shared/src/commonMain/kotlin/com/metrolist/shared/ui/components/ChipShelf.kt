@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -28,9 +30,11 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.chip_content_description
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.carouselScroll
 import org.jetbrains.compose.resources.stringResource
@@ -52,6 +56,7 @@ fun <T> ChipShelf(
     contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp),
     leadingContent: (@Composable () -> Unit)? = null,
     scrollState: ScrollState = rememberScrollState(),
+    sonoraStyle: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -71,6 +76,7 @@ fun <T> ChipShelf(
         leadingContent?.invoke()
         pinnedLabel?.let { text ->
             ShelfChip(
+                pill = sonoraStyle && LocalSonoraMobile.current,
                 text = text,
                 selected = true,
                 onClick = onPinnedClick,
@@ -78,6 +84,7 @@ fun <T> ChipShelf(
         }
         allLabel?.let { text ->
             ShelfChip(
+                pill = sonoraStyle && LocalSonoraMobile.current,
                 text = text,
                 selected = selectedOption == null,
                 onClick = { onSelectionChange(null) },
@@ -86,6 +93,7 @@ fun <T> ChipShelf(
         options.forEach { option ->
             val selected = selectedOption == option
             ShelfChip(
+                pill = sonoraStyle && LocalSonoraMobile.current,
                 text = label(option),
                 selected = selected,
                 onClick = {
@@ -102,12 +110,33 @@ fun <T> ChipShelf(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ShelfChip(
+    pill: Boolean,
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
     val containerHeight = ButtonDefaults.ExtraSmallContainerHeight
     val chipDescription = stringResource(Res.string.chip_content_description, text)
+    if (pill) {
+        val colors = MaterialTheme.colorScheme
+        Surface(
+            selected = selected,
+            onClick = onClick,
+            shape = CircleShape,
+            color = if (selected) colors.onSurface else colors.onSurface.copy(alpha = 0.09f),
+            contentColor = if (selected) colors.surface else colors.onSurface,
+            modifier = Modifier.semantics { role = Role.Tab },
+        ) {
+            Text(
+                text = text,
+                modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+            )
+        }
+        return
+    }
     ExpressiveFilterChip(
         selected = selected,
         onClick = onClick,

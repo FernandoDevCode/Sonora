@@ -30,6 +30,7 @@ import com.metrolist.shared.generated.resources.go_back
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 
@@ -56,6 +57,7 @@ internal fun CollectionHeader(
     isMedium: Boolean,
     modifier: Modifier = Modifier,
     mediumArtworkSize: Dp = 176.dp,
+    landscapeCover: Boolean = false,
     artwork: @Composable (Modifier, Dp) -> Unit,
     actions: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -67,7 +69,12 @@ internal fun CollectionHeader(
             else -> Modifier.fillMaxWidth().padding(horizontal = CollectionHeaderHorizontalPadding).padding(vertical = 8.dp)
         }
     Column(modifier.then(headerModifier)) {
-        if (isMedium && !isWide) {
+        if (LocalSonoraMobile.current && !isMedium && !isWide) {
+            val cover = if (landscapeCover) Modifier.fillMaxWidth().aspectRatio(1.6f) else Modifier.fillMaxWidth(0.79f).aspectRatio(1f)
+            artwork(cover.align(Alignment.CenterHorizontally), 12.dp)
+            Spacer(Modifier.height(20.dp))
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp), content = content)
+        } else if (isMedium && !isWide) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),

@@ -15,6 +15,7 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.metrolist.android.BuildConfig
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.shared.listentogether.ListenTogetherApprovalNotification
@@ -231,8 +232,8 @@ internal class ListenTogetherNotifications(
         private const val GROUP_KEY = "listen_together_approvals"
         private const val SUMMARY_TAG = "metrolist-approval://summary"
         private const val CHANNEL_ID = "listen_together_approvals"
-        private const val ACTION_APPROVE = "com.metrolist.android.action.APPROVE_LISTEN_TOGETHER"
-        private const val ACTION_REJECT = "com.metrolist.android.action.REJECT_LISTEN_TOGETHER"
+        private const val ACTION_APPROVE = "${BuildConfig.APPLICATION_ID}.action.APPROVE_LISTEN_TOGETHER"
+        private const val ACTION_REJECT = "${BuildConfig.APPLICATION_ID}.action.REJECT_LISTEN_TOGETHER"
     }
 }
 

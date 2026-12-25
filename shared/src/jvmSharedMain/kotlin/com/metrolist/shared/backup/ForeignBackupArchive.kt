@@ -30,18 +30,25 @@ suspend fun MusicDatabase.importForeignBackup(
     input: InputStream,
     stagingDirectory: File,
     driver: SQLiteDriver,
-): ForeignImportSummary {
+): ForeignImportSummary = importForeignLibrary(readForeignBackup(input, stagingDirectory, driver))
+
+// Return a detached snapshot so confirmation never reopens a different document at the same URI.
+fun readForeignBackup(
+    input: InputStream,
+    stagingDirectory: File,
+    driver: SQLiteDriver,
+): ForeignLibrary {
     val importStaging = createImportStagingDirectory(stagingDirectory)
     try {
         val buffered = input.source().buffer()
-        buffered.readBitChordBackupOrNull()?.let { return importForeignLibrary(it) }
+        buffered.readBitChordBackupOrNull()?.let { return it }
         val library =
             stageForeignDatabases(buffered.inputStream(), importStaging.directory).firstNotNullOfOrNull { candidate ->
                 driver.open(candidate.path).use { connection ->
                     connection.readForeignLibraryOrNull()
                 }
             } ?: throw UnsupportedForeignLibraryException()
-        return importForeignLibrary(library.withPrismArchive(importStaging.directory))
+        return library.withPrismArchive(importStaging.directory)
     } finally {
         importStaging.close()
         importStaging.directory.deleteRecursively()

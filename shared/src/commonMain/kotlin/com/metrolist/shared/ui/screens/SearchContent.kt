@@ -74,6 +74,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -91,6 +93,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.all
 import com.metrolist.shared.generated.resources.catalog_youtube
@@ -162,8 +165,10 @@ import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.widthBreakpoint
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
+import com.metrolist.shared.ui.theme.sonoraHeading
 import com.metrolist.shared.ui.tv.RequestTvFocus
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.DragScrollableColumn
@@ -613,7 +618,7 @@ private fun RecentSectionTitle(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineMediumEmphasized,
+            style = sonoraHeading(MaterialTheme.typography.headlineMediumEmphasized),
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
         )
@@ -774,7 +779,7 @@ private fun SearchSuggestionsList(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Text(
                         text = text.suggestions,
-                        style = MaterialTheme.typography.headlineMediumEmphasized,
+                        style = sonoraHeading(MaterialTheme.typography.headlineMediumEmphasized),
                         color = MaterialTheme.colorScheme.primary,
                         modifier =
                             Modifier
@@ -805,7 +810,7 @@ private fun SearchSuggestionsList(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Text(
                         text = text.recommended,
-                        style = MaterialTheme.typography.headlineMediumEmphasized,
+                        style = sonoraHeading(MaterialTheme.typography.headlineMediumEmphasized),
                         color = MaterialTheme.colorScheme.primary,
                         modifier =
                             Modifier
@@ -1029,6 +1034,7 @@ internal fun CatalogChips(
     onSelect: (SongCatalog?) -> Unit,
 ) {
     ChipShelf(
+        sonoraStyle = true,
         options = SongCatalog.entries,
         selectedOption = catalog,
         allLabel = stringResource(Res.string.all),
@@ -1156,7 +1162,7 @@ private fun SearchResultsList(
                         }
 
                         web.failed -> {
-                            Text(stringResource(Res.string.youtube_request_failed))
+                            Text(stringResource(Res.string.search_online_failed))
                             TextButton(onClick = onWebPage) { Text(stringResource(Res.string.retry)) }
                         }
 
@@ -1179,6 +1185,7 @@ private fun SearchResultsList(
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()) {
                     ChipShelf(
+                        sonoraStyle = true,
                         options =
                             SearchFilter.entries.toList().filterAvailableSearchFilters(
                                 hideVideoSongs = Settings.shared.hideVideoSongs,
@@ -1386,7 +1393,7 @@ private fun TopResultCard(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(if (LocalSonoraMobile.current) 16.dp else 12.dp),
         color = MaterialTheme.colorScheme.surfaceBright,
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -1414,7 +1421,12 @@ private fun TopResultCard(
                         Modifier
                             .matchParentSize()
                             .background(
-                                MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.66f),
+                                if (LocalSonoraMobile.current) {
+                                    val surface = MaterialTheme.colorScheme.surface
+                                    Brush.horizontalGradient(listOf(surface.copy(alpha = 0.88f), surface.copy(alpha = 0.54f)))
+                                } else {
+                                    SolidColor(MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.66f))
+                                },
                             ),
                 )
             }
@@ -1474,7 +1486,7 @@ private fun TopResultCard(
                                             mainItem.monthlyListeners?.let {
                                                 monthlyAudienceText(it, text.monthlyAudienceShort)
                                             } ?: mainItem.subscribers,
-                                        ).joinToString(" Ã¢â‚¬Â¢ "),
+                                        ).joinToString(" • "),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -1614,7 +1626,14 @@ private fun TopResultCard(
                                 Column {
                                     Text(
                                         text = mainItem.displayTitle,
-                                        style = if (isWide) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                                        style =
+                                            if (isWide) {
+                                                MaterialTheme.typography.headlineSmall
+                                            } else if (LocalSonoraMobile.current) {
+                                                MaterialTheme.typography.headlineSmall.copy(fontSize = 19.sp, lineHeight = 23.sp)
+                                            } else {
+                                                MaterialTheme.typography.titleLarge
+                                            },
                                         fontWeight = FontWeight.Bold,
                                     )
                                     Text(
@@ -1624,7 +1643,7 @@ private fun TopResultCard(
                                                 mainItem.monthlyListeners?.let {
                                                     monthlyAudienceText(it, text.monthlyAudienceShort)
                                                 } ?: mainItem.subscribers,
-                                            ).joinToString(" Ã¢â‚¬Â¢ "),
+                                            ).joinToString(" • "),
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -1699,7 +1718,13 @@ private fun TopResultCard(
                                         Text(
                                             text = mainItem.displayTitle,
                                             style =
-                                                if (isWide) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                                                if (isWide) {
+                                                    MaterialTheme.typography.headlineSmall
+                                                } else if (LocalSonoraMobile.current) {
+                                                    MaterialTheme.typography.headlineSmall.copy(fontSize = 19.sp, lineHeight = 23.sp)
+                                                } else {
+                                                    MaterialTheme.typography.titleLarge
+                                                },
                                             fontWeight = FontWeight.Bold,
                                             maxLines =
                                                 if (mainItem is SongItem &&
@@ -1734,7 +1759,7 @@ private fun TopResultCard(
                                                     color = subtitleColor,
                                                 )
                                                 Text(
-                                                    text = " Ã¢â‚¬Â¢ ",
+                                                    text = " • ",
                                                     style = subtitleStyle,
                                                     color = subtitleColor,
                                                 )
@@ -1752,11 +1777,11 @@ private fun TopResultCard(
                                                     listOfNotNull(
                                                         mainItem.duration?.let { formatDuration(it * 1000) },
                                                         mainItem.playCountText,
-                                                    ).joinToString(" Ã¢â‚¬Â¢ ")
+                                                    ).joinToString(" • ")
                                                 if (suffix.isNotEmpty()) {
                                                     FittingText(
-                                                        text = " Ã¢â‚¬Â¢ $suffix",
-                                                        compactText = " Ã¢â‚¬Â¢ ${suffix.withoutPlaybackCountLabel()}",
+                                                        text = " • $suffix",
+                                                        compactText = " • ${suffix.withoutPlaybackCountLabel()}",
                                                         style = subtitleStyle,
                                                         color = subtitleColor,
                                                     )
@@ -2003,10 +2028,10 @@ private fun TopResultItem(
                         listOfNotNull(
                             item.duration?.let { formatDuration(it * 1000) },
                             item.playCountText,
-                        ).joinToString(" Ã¢â‚¬Â¢ ")
+                        ).joinToString(" • ")
 
                     if (metadata.isNotEmpty()) {
-                        val separator = if (artists.isEmpty()) "" else " Ã¢â‚¬Â¢ "
+                        val separator = if (artists.isEmpty()) "" else " • "
                         FittingText(
                             text = "$separator$metadata",
                             compactText = "$separator${metadata.withoutPlaybackCountLabel()}",
@@ -2274,8 +2299,8 @@ private fun SectionHeader(
     modifier: Modifier = Modifier,
     isWide: Boolean = false,
 ) {
-    val titleStyle = MaterialTheme.typography.headlineMediumEmphasized
-    val rowHeight = 64.dp
+    val titleStyle = sonoraHeading(MaterialTheme.typography.headlineMediumEmphasized)
+    val rowHeight = if (LocalSonoraMobile.current) 52.dp else 64.dp
 
     Row(
         modifier =
@@ -2322,14 +2347,14 @@ private fun searchItemSubtitle(
                 item.artists.displayNames().takeIf { it.isNotBlank() },
                 item.duration?.let { formatDuration(it * 1000) },
                 item.playCountText,
-            ).joinToString(" Ã‚Â·\u00a0")
+            ).joinToString(" ·\u00a0")
         }
 
         is AlbumItem -> {
             listOfNotNull(
                 item.artists.displayNames().takeIf { it.isNotBlank() },
                 item.year,
-            ).joinToString(" Ã‚Â·\u00a0")
+            ).joinToString(" ·\u00a0")
         }
 
         is ArtistItem -> {
@@ -2337,11 +2362,11 @@ private fun searchItemSubtitle(
         }
 
         is PlaylistItem -> {
-            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.songCount).joinToString(" Ã‚Â·\u00a0")
+            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.songCount).joinToString(" ·\u00a0")
         }
 
         is PodcastItem -> {
-            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.episodeCount).joinToString(" Ã‚Â·\u00a0")
+            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.episodeCount).joinToString(" ·\u00a0")
         }
 
         is EpisodeItem -> {
@@ -2349,7 +2374,7 @@ private fun searchItemSubtitle(
                 item.author?.displayName,
                 item.publishDateText,
                 item.duration?.let { formatDuration(it * 1000) },
-            ).joinToString(" Ã‚Â·\u00a0")
+            ).joinToString(" ·\u00a0")
         }
 
         else -> {
@@ -2371,7 +2396,7 @@ private fun quickSearchItemSubtitle(
             is EpisodeItem -> text.episode
             else -> null
         }
-    return listOfNotNull(type, searchItemSubtitle(item, text).takeIf { it.isNotBlank() }).joinToString(" Ã‚Â·\u00a0")
+    return listOfNotNull(type, searchItemSubtitle(item, text).takeIf { it.isNotBlank() }).joinToString(" ·\u00a0")
 }
 
 @Composable

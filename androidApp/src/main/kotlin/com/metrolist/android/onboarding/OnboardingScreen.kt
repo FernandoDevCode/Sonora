@@ -24,6 +24,7 @@ import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.locale.rememberAppLanguageChoices
 import com.metrolist.android.utils.isAndroidCrashReportingAvailable
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.brand_discord
 import com.metrolist.shared.generated.resources.brand_google
@@ -67,6 +68,7 @@ import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -166,7 +168,7 @@ internal fun OnboardingScreen(
                 if (page == OnboardingPage.MIGRATION && pageError != null) {
                     stringResource(Res.string.onboarding_migration_recovery_description)
                 } else if (page == OnboardingPage.MIGRATION_COMPLETE && accounts.isEmpty()) {
-                    stringResource(Res.string.onboarding_library_migrated_description)
+                    onboardingAppText(Res.string.onboarding_library_migrated_description)
                 } else {
                     page.description()
                 },
@@ -381,9 +383,14 @@ internal fun OnboardingScreen(
     }
 }
 
+// Keep existing translations until the localized headings use an app-name placeholder.
+@Composable
+internal fun onboardingAppText(resource: StringResource): String =
+    stringResource(resource).replace("Metrolist", stringResource(Res.string.app_name))
+
 @Composable
 private fun OnboardingPage.title(): String =
-    stringResource(
+    onboardingAppText(
         when (this) {
             OnboardingPage.WELCOME -> Res.string.side_menu_welcome
             OnboardingPage.MIGRATION -> Res.string.onboarding_migration_title
@@ -397,8 +404,8 @@ private fun OnboardingPage.title(): String =
     )
 
 @Composable
-private fun OnboardingPage.description(): String =
-    stringResource(
+private fun OnboardingPage.description(): String {
+    val description =
         when (this) {
             OnboardingPage.WELCOME -> Res.string.onboarding_welcome_description
             OnboardingPage.MIGRATION -> Res.string.onboarding_migration_description
@@ -408,8 +415,10 @@ private fun OnboardingPage.description(): String =
             OnboardingPage.LANGUAGE_LYRICS -> Res.string.onboarding_language_lyrics_description
             OnboardingPage.PLAYBACK -> Res.string.onboarding_playback_description
             OnboardingPage.FINISH -> Res.string.onboarding_finish_description
-        },
-    )
+        }
+    // The migration prompt identifies the standalone Metrolist database.
+    return if (this == OnboardingPage.MIGRATION) stringResource(description) else onboardingAppText(description)
+}
 
 @Composable
 private fun savedAccounts(): List<OnboardingAccount> {

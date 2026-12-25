@@ -20,8 +20,8 @@ import com.metrolist.shared.db.upsertHistorySongs
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.foreign_import_error_generic
-import com.metrolist.shared.generated.resources.foreign_import_success
 import com.metrolist.shared.generated.resources.foreign_import_unsupported
+import com.metrolist.shared.generated.resources.sonora_foreign_report
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.MusicVideoType
@@ -129,6 +129,9 @@ data class ForeignImportSummary(
     val playlists: Int,
     val plays: Int,
     val skippedSongs: Int,
+    val existingSongs: Int = 0,
+    val skippedPlaylists: Int = 0,
+    val skippedPlays: Int = 0,
 )
 
 class UnsupportedForeignLibraryException : IllegalArgumentException("The selected file is not a supported music app backup")
@@ -717,11 +720,21 @@ private fun SQLiteConnection.bookmarks(
     }
 }
 
-suspend fun MusicDatabase.importForeignLibrary(
-    library: ForeignLibrary,
-    onNewLikes: (List<SongItem>) -> Unit = SongLikeState.captureLikeImporter(),
-): ForeignImportSummary {
-    val now = Clock.System.now().toEpochMilliseconds()
+data class ForeignImportPreview(
+    val library: ForeignLibrary,
+    val eligible: Int,
+    val existing: Int,
+    val skipped: Int,
+)
+
+private class ForeignSelection(
+    val songs: Map<String, ForeignSong>,
+    val ids: Set<String>,
+    val skipped: Int,
+)
+
+private fun ForeignLibrary.selection(): ForeignSelection {
+    val library = this
     val sourceSongs = library.songs.filter { !it.isLocal && !it.isLive && isYouTubeVideoId(it.id) }.associateBy(ForeignSong::id)
     val wanted =
         buildSet {
@@ -730,6 +743,25 @@ suspend fun MusicDatabase.importForeignLibrary(
             library.plays.forEach { add(it.songId) }
         }
     val imported = wanted.filter(sourceSongs::containsKey).toSet()
+    return ForeignSelection(sourceSongs, imported, wanted.size - imported.size)
+}
+
+suspend fun MusicDatabase.previewForeignImport(library: ForeignLibrary): ForeignImportPreview {
+    val selection = library.selection()
+    var existing = 0
+    selection.ids.chunked(999).forEach { existing += dao().songEntitiesByIds(it).size }
+    return ForeignImportPreview(library, selection.ids.size, existing, selection.skipped)
+}
+
+suspend fun MusicDatabase.importForeignLibrary(
+    library: ForeignLibrary,
+    onNewLikes: (List<SongItem>) -> Unit = SongLikeState.captureLikeImporter(),
+): ForeignImportSummary {
+    val now = Clock.System.now().toEpochMilliseconds()
+    val selection = library.selection()
+    val sourceSongs = selection.songs
+    val imported = selection.ids
+    var existingSongs = 0
     val newLikes = mutableListOf<Pair<Long, SongItem>>()
     var playCount = 0
     var playlistCount = 0
@@ -737,6 +769,7 @@ suspend fun MusicDatabase.importForeignLibrary(
         val dao = dao()
         imported.chunked(999).forEach { ids ->
             val storedSongs = dao.songEntitiesByIds(ids).associateByTo(mutableMapOf()) { it.id }
+            existingSongs += storedSongs.size
             val missing = ids.filterNot(storedSongs::containsKey)
             if (missing.isNotEmpty()) {
                 dao.upsertHistorySongs(missing.map { sourceSongs.getValue(it).toSongItem() })
@@ -872,13 +905,28 @@ suspend fun MusicDatabase.importForeignLibrary(
         likes = newLikes.size,
         playlists = playlistCount,
         plays = playCount,
-        skippedSongs = (wanted - imported).size,
+        skippedSongs = selection.skipped,
+        existingSongs = existingSongs,
+        skippedPlaylists = library.playlists.size - playlistCount,
+        skippedPlays = library.plays.size - playCount,
     )
 }
 
 suspend fun Result<ForeignImportSummary>.foreignImportMessage(): String =
     fold(
-        { getString(Res.string.foreign_import_success, it.songs, it.likes, it.playlists, it.plays) },
+        {
+            getString(
+                Res.string.sonora_foreign_report,
+                it.songs - it.existingSongs,
+                it.existingSongs,
+                it.skippedSongs,
+                it.likes,
+                it.playlists,
+                it.skippedPlaylists,
+                it.plays,
+                it.skippedPlays,
+            )
+        },
         {
             if (it is UnsupportedForeignLibraryException) {
                 getString(Res.string.foreign_import_unsupported)

@@ -184,7 +184,11 @@ class BackupRestoreManager(
             val temporary = File(destination.parentFile, ".${destination.name}.tmp")
             try {
                 archive.inputStream().buffered().use { input -> temporary.outputStream().buffered().use(input::copyTo) }
+                val archiveBytes = temporary.length()
                 Os.rename(temporary.absolutePath, destination.absolutePath)
+                check(!temporary.exists() && destination.isFile && destination.length() == archiveBytes) {
+                    "Backup file was not published"
+                }
             } finally {
                 temporary.delete()
             }
@@ -240,6 +244,19 @@ class BackupRestoreManager(
     suspend fun restore(file: File): Result<Unit> = restoreInput { file.inputStream() }
 
     private suspend fun restoreInput(openInput: () -> InputStream?): Result<Unit> =
+        stageRestore(openInput)
+            .mapCatching {
+                try {
+                    withContext(Dispatchers.IO) { scheduleRestart() }
+                    withContext(Dispatchers.Main) { Process.killProcess(Process.myPid()) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    throw RestoreFailedException(RestoreStage.RESTARTING_APP, error)
+                }
+            }.onFailure { if (it is CancellationException) throw it }
+
+    internal suspend fun stageRestore(openInput: () -> InputStream?): Result<Unit> =
         withContext(Dispatchers.IO) {
             var restoreStage = RestoreStage.READING_BACKUP
             val stagedDb = File(context.cacheDir, "restore-$BACKUP_DATABASE_ENTRY")
@@ -341,6 +358,15 @@ class BackupRestoreManager(
                     }
                     check(!stagedWal.exists() || foundDb) { "Backup WAL has no database" }
                     manifest?.requireSupportedFormat()
+                    // A truncated Android export can still look like a settings-only ZIP.
+                    if (manifest?.databaseVersion != null) {
+                        check(foundDb) { "Backup is missing the declared database" }
+                        if (manifest?.platform == BackupPlatform.ANDROID &&
+                            manifest?.formatVersion == BackupManifest.CURRENT_FORMAT_VERSION
+                        ) {
+                            check(foundSettings) { "Android backup is missing settings" }
+                        }
+                    }
 
                     restoreStage = RestoreStage.READING_SETTINGS
                     var restoredSettings =
@@ -389,14 +415,6 @@ class BackupRestoreManager(
                         database = stagedDb.takeIf { foundDb },
                         settings = json.encodeToString(PendingRestoreRequest(foundDb, restoredSettings)),
                     )
-                    stagedDb.delete()
-                    stagedSettings.delete()
-                    stagedLegacySettings.delete()
-                    restoreStage = RestoreStage.RESTARTING_APP
-                    scheduleRestart()
-                    withContext(Dispatchers.Main) {
-                        Process.killProcess(Process.myPid())
-                    }
                 } finally {
                     stagedDb.delete()
                     File("${stagedDb.path}-wal").delete()

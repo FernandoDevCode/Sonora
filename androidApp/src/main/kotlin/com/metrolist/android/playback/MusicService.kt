@@ -4178,8 +4178,7 @@ class MusicService :
             mediaId: String,
             rating: Rating,
         ): ListenableFuture<SessionResult> {
-            val id = AutomotiveMediaIds.queueSong(mediaId)?.songId ?: AutomotiveMediaIds.songId(mediaId) ?: mediaId
-            val song = player.songQueue.value.firstOrNull { it.id == id } ?: player.currentSong.value?.takeIf { it.id == id }
+            val song = mediaSessionRatingSong(mediaId, player.queueState.value.entries, player.currentSong.value)
             return setSongRating(song, rating)
         }
 

@@ -228,7 +228,7 @@ class App :
                         finishInfrastructure()
                         withContext(Dispatchers.IO) {
                             playbackNetworkMonitor.start()
-                            AppUpdateManager.ensureNotificationChannel(this@App)
+                            if (BuildConfig.UPDATER_ENABLED) AppUpdateManager.ensureNotificationChannel(this@App)
                             AndroidPlaylistImportNotifier.ensureChannel(this@App)
                             // Open Room under startup recovery before background observers race to configure the journal.
                             if (onboardingManager.isComplete) get<MusicDatabase>().useReaderConnection { }

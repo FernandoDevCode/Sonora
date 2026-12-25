@@ -34,6 +34,8 @@ on:
 
 jobs:
   build:
+    # The Metrolist updater is not a Sonora distribution channel.
+    if: ${{ false }}
     name: Windows manager (${{ matrix.arch }})
     runs-on: ${{ matrix.arch == 'arm64' && (inputs.test-signing && 'windows-11-arm' || vars.WINDOWS_ARM64_RUNNER || 'windows-11-arm') || (inputs.test-signing && 'windows-2025' || format('blacksmith-2vcpu-windows-2025{0}', inputs.flex-scheduling && ';scheduling=flex' || '')) }}
     timeout-minutes: 30

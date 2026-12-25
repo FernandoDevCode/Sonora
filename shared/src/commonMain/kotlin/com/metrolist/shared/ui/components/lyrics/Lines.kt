@@ -81,6 +81,7 @@ import com.metrolist.shared.ui.components.lyrics.words.measureSyllableRomanizati
 import com.metrolist.shared.ui.components.lyrics.words.rememberFormattedMainText
 import com.metrolist.shared.ui.components.lyrics.words.romanizedSyllableText
 import com.metrolist.shared.ui.components.lyrics.words.withLyricsMotion
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -375,7 +376,8 @@ fun ActiveLyricsLineContent(
     val secondaryWords = prep.secondaryWords
     val animationStyle = prep.animationStyle
     val isWordAnimationEnabled = prep.isWordAnimationEnabled
-    val color = if (isActive) textColor else textColor.copy(alpha = 0.35f)
+    val inactiveAlpha = if (LocalSonoraMobile.current) 0.5f else 0.35f
+    val color = if (isActive) textColor else textColor.copy(alpha = inactiveAlpha)
     val secondaryText = prep.secondaryText
     val translation = prep.translation
     val displayText = prep.displayText
@@ -508,7 +510,7 @@ fun ActiveLyricsLineContent(
                     lineColor = { color },
                     expressiveAccent = textColor,
                     isBackground = false,
-                    focusedAlpha = { 0.35f },
+                    focusedAlpha = { inactiveAlpha },
                     alignment = alignment,
                     textMeasurer = textMeasurer,
                     isPlaying = isPlaying,
@@ -966,7 +968,7 @@ internal fun InlineLyricsLine(
             else -> TextAlign.Left
         }
 
-    val bodyStyle = MaterialTheme.typography.bodyLarge
+    val bodyStyle = if (LocalSonoraMobile.current) MaterialTheme.typography.displayMedium else MaterialTheme.typography.bodyLarge
     val mainStyle =
         remember(lyricsTextSize, lyricsLineSpacing, hasJoiningScript, visualAlignment, isRtlContent, bodyStyle) {
             TextStyle(

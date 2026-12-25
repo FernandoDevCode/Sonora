@@ -122,6 +122,7 @@ import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -353,6 +354,7 @@ fun PlayerPrimaryControls(
     onLongSkipPrevious: (() -> Unit)? = null,
     onLongSkipNext: (() -> Unit)? = null,
     iconSize: Dp = if (buttonHeight < 52.dp) 20.dp else 24.dp,
+    useSonoraTransport: Boolean = false,
     labelStyle: TextStyle = if (buttonHeight < 52.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
 ) {
     val haptics = rememberMetrolistHaptics()
@@ -364,6 +366,7 @@ fun PlayerPrimaryControls(
     val isNextPressed by nextInteractionSource.collectIsPressedAsState()
     val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
 
+    val sonora = useSonoraTransport && LocalSonoraMobile.current && buttonHeight >= 48.dp
     val compactFactor = if (buttonHeight < 48.dp) 0.55f else 1f
     val restingPlayWeight = 1.9f * compactFactor
     val restingSideWeight = 0.6f
@@ -430,6 +433,7 @@ fun PlayerPrimaryControls(
                 when {
                     isPlayPausePressed -> 8.dp
                     useRoundedRect && Settings.shared.playerType == PlayerType.MODERN -> 16.dp
+                    sonora -> buttonHeight / 2
                     isCompact -> if (isPlaying) 14.dp else 28.dp
                     else -> if (isPlaying) 20.dp else 48.dp
                 },
@@ -450,7 +454,9 @@ fun PlayerPrimaryControls(
                 colors =
                     ButtonDefaults.filledTonalButtonColors(
                         containerColor =
-                            if (usesSolidMonochromePlayerControls() ||
+                            if (sonora) {
+                                Color.Transparent
+                            } else if (usesSolidMonochromePlayerControls() ||
                                 usesAdaptiveMonochromePlayerControls()
                             ) {
                                 sideButtonContainerColor
@@ -468,7 +474,7 @@ fun PlayerPrimaryControls(
                         .playerControlBlend()
                         .episodeLongPress(onSkipPrevious != null, forward = false, action = onLongSkipPrevious),
             ) {
-                Icon(MetrolistIcons.Rounded.SkipPrevious, previousText, modifier = Modifier.size(iconSize))
+                Icon(MetrolistIcons.Rounded.SkipPrevious, previousText, modifier = Modifier.size(if (sonora) 36.dp else iconSize))
             }
 
             PlayerPrimaryControlButton(
@@ -532,7 +538,15 @@ fun PlayerPrimaryControls(
                         modifier =
                             Modifier
                                 .padding(horizontal = if (isCompact) 0.dp else 8.dp)
-                                .size(if (isCompact) 20.dp else IconButtonDefaults.largeIconSize),
+                                .size(
+                                    if (sonora) {
+                                        32.dp
+                                    } else if (isCompact) {
+                                        20.dp
+                                    } else {
+                                        IconButtonDefaults.largeIconSize
+                                    },
+                                ),
                     )
                 }
             }
@@ -545,7 +559,9 @@ fun PlayerPrimaryControls(
                 colors =
                     ButtonDefaults.filledTonalButtonColors(
                         containerColor =
-                            if (usesSolidMonochromePlayerControls() ||
+                            if (sonora) {
+                                Color.Transparent
+                            } else if (usesSolidMonochromePlayerControls() ||
                                 usesAdaptiveMonochromePlayerControls()
                             ) {
                                 sideButtonContainerColor
@@ -563,13 +579,14 @@ fun PlayerPrimaryControls(
                         .playerControlBlend()
                         .episodeLongPress(onSkipNext != null, forward = true, action = onLongSkipNext),
             ) {
-                Icon(MetrolistIcons.Rounded.SkipNext, nextText, modifier = Modifier.size(iconSize))
+                Icon(MetrolistIcons.Rounded.SkipNext, nextText, modifier = Modifier.size(if (sonora) 36.dp else iconSize))
             }
         }
 
     BoxWithConstraints(modifier.wrapContentWidth(Alignment.CenterHorizontally)) {
         val density = LocalDensity.current
         val gapPx = with(density) { gap.roundToPx() }
+        val centerPx = with(density) { buttonHeight.roundToPx() }
         val restingPlayWidth =
             if (constraints.hasBoundedWidth) {
                 val available = (constraints.maxWidth - gapPx * 2).coerceAtLeast(0)
@@ -590,8 +607,9 @@ fun PlayerPrimaryControls(
                 } else {
                     (minPlayWidth.toPx() * total / playWeight).roundToInt()
                 }
-            val back = (space * backWeight / total).roundToInt()
-            val next = (space * nextWeight / total).roundToInt()
+            val side = ((space - centerPx) / 2).coerceAtLeast(0)
+            val back = if (sonora) side else (space * backWeight / total).roundToInt()
+            val next = if (sonora) side else (space * nextWeight / total).roundToInt()
             // The play button takes the rounding remainder so the row never exceeds its width.
             val widths = intArrayOf(back, space - back - next, next)
             val placeables =

@@ -186,7 +186,10 @@ import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.navigation.navigationPageSource
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.widthBreakpoint
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
+import com.metrolist.shared.ui.theme.artistNameSize
 import com.metrolist.shared.ui.theme.morphSafe
+import com.metrolist.shared.ui.theme.sonoraHeading
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -993,11 +996,26 @@ private fun ArtistHeader(
         } else {
             Shadow(color = Color.Black.copy(alpha = 0.55f), offset = Offset(0f, 3f), blurRadius = 18f)
         }
+    val nameSize = artistNameSize(artist.displayTitle.length)
     val heroTitleStyle =
         MaterialTheme.typography.displayMedium.copy(
             fontWeight = FontWeight(850),
-            fontSize = if (useCompactControls) 40.sp else 54.sp,
-            lineHeight = if (useCompactControls) 44.sp else 58.sp,
+            fontSize =
+                if (LocalSonoraMobile.current) {
+                    nameSize.sp
+                } else if (useCompactControls) {
+                    40.sp
+                } else {
+                    54.sp
+                },
+            lineHeight =
+                if (LocalSonoraMobile.current) {
+                    (nameSize + 5).sp
+                } else if (useCompactControls) {
+                    44.sp
+                } else {
+                    58.sp
+                },
             letterSpacing = (-1).sp,
             shadow = textShadow,
         )
@@ -1597,7 +1615,10 @@ private fun ArtistSectionContent(
                 Column(Modifier.height(imageSize).weight(1f)) {
                     Text(
                         release.title,
-                        style = if (isSpacious) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                        style =
+                            sonoraHeading(
+                                if (isSpacious) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                            ),
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

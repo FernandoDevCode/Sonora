@@ -44,6 +44,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.RandomAccessFile
 import kotlin.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
@@ -338,10 +339,22 @@ class LegacyDownloadImportTest {
             player.release()
             manager.importLegacyDownloads()
             val entry = checkNotNull(database.dao().cachedAudio("playing"))
+            // Unlike Android, some Windows hosts prevent unlinking open RandomAccessFiles.
+            // Probe the same filesystem independently, before exercising the real cache.
+            val probe = File.createTempFile("unlink", ".tmp", File(entry.filePath).parentFile)
+            val canUnlink = RandomAccessFile(probe, "r").use { probe.delete() }
+            if (!canUnlink) {
+                assertEquals('\\', File.separatorChar)
+                assertTrue(probe.delete())
+            }
             val source = LegacyAudioSource(File(entry.filePath))
             try {
-                assertTrue(manager.clearCache())
-                assertNull(database.dao().cachedAudio("playing"))
+                assertEquals(canUnlink, manager.clearCache())
+                if (canUnlink) {
+                    assertNull(database.dao().cachedAudio("playing"))
+                } else {
+                    assertEquals(entry, database.dao().cachedAudio("playing"))
+                }
                 val bytes = ByteArray(audio.size)
                 var position = 0
                 while (position < bytes.size) {
@@ -350,11 +363,13 @@ class LegacyDownloadImportTest {
                     position += read
                 }
                 assertArrayEquals(audio, bytes)
-                manager.importLegacyDownloads()
-                assertNull(database.dao().cachedAudio("playing"))
             } finally {
                 source.close()
             }
+            if (!canUnlink) assertTrue(manager.clearCache())
+            assertNull(database.dao().cachedAudio("playing"))
+            manager.importLegacyDownloads()
+            assertNull(database.dao().cachedAudio("playing"))
         }
 
     @Test

@@ -159,7 +159,7 @@ import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
 import com.metrolist.shared.ui.components.sliders.progressAtPixel
 import com.metrolist.shared.ui.components.sliders.progressStepDelayMs
 import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayer
-import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayerHeight
+import com.metrolist.shared.ui.design.expressive.components.SonoraMiniPlayerHeight
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.MetrolistHaptics
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
@@ -193,6 +193,7 @@ fun MiniPlayer(
     onDpadExpand: () -> Unit = onExpand,
     bottomSheetState: BottomSheetState? = null,
     cardFocusRequester: FocusRequester? = null,
+    artworkAccent: Color? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
 
@@ -214,7 +215,7 @@ fun MiniPlayer(
     val isExpressiveMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE && !useDesktopLayout
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN && !useDesktopLayout
     val expressiveProgressEnabled = isExpressiveMiniPlayer && Settings.shared.showExpressiveMiniPlayerProgress
-    val progressActive = miniPlayerActive && (!isExpressiveMiniPlayer || expressiveProgressEnabled) && !useDesktopLayout && !isLive
+    val progressActive = miniPlayerActive && !useDesktopLayout && !isLive
     var progressWidthPx by remember { mutableIntStateOf(0) }
     val progressLengthPx =
         if (isModern || expressiveProgressEnabled) {
@@ -350,7 +351,7 @@ fun MiniPlayer(
                     if (useDesktopLayout) {
                         DesktopMiniPlayerHeight
                     } else if (isExpressiveMiniPlayer) {
-                        ExpressiveMiniPlayerHeight
+                        SonoraMiniPlayerHeight
                     } else if (isModern) {
                         modernMiniPlayerHeight(LocalDensity.current)
                     } else {
@@ -360,7 +361,7 @@ fun MiniPlayer(
                     if (isModern || isExpressiveMiniPlayer) {
                         Modifier
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                            .padding(horizontal = ModernMiniPlayerHorizontalPadding)
+                            .padding(horizontal = if (isExpressiveMiniPlayer) 14.dp else ModernMiniPlayerHorizontalPadding)
                     } else {
                         Modifier
                     },
@@ -394,6 +395,18 @@ fun MiniPlayer(
             val subscriptionError = stringResource(Res.string.error_occurred)
             val addToPlaylist = LocalPlaylistAdder.current
             ExpressiveMiniPlayer(
+                sonora = true,
+                artworkAccent = artworkAccent,
+                onSeekFraction =
+                    if (isLive || isListenTogetherGuest || duration <= 0L) {
+                        null
+                    } else {
+                        { fraction ->
+                            if (playerConnection.currentSong.value?.id == song.id) {
+                                playerConnection.seekTo((fraction * duration).toLong())
+                            }
+                        }
+                    },
                 song = song,
                 isPlaying = isPlaying,
                 isLoading = isPlaybackLoading && miniPlayerActive,
@@ -428,6 +441,7 @@ fun MiniPlayer(
                 modifier =
                     Modifier
                         .then(if (cardFocusRequester != null) Modifier.focusRequester(cardFocusRequester) else Modifier)
+                        .onSizeChanged { progressWidthPx = it.width }
                         .tvFocusHighlight(scale = 1f)
                         .graphicsLayer { translationX = dragOffset.value.x },
                 onDpadExpand = {

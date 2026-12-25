@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,6 +17,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import java.nio.file.FileSystemException
 import java.nio.file.Files
 
 @RunWith(RobolectricTestRunner::class)
@@ -119,8 +123,20 @@ class LegacyPlaylistCoverRecoveryTest {
             assertEquals(uri, thumbnail(connection))
             source.delete()
             val outside = File(files, "private.jpg").apply { writeBytes(byteArrayOf(8)) }
-            Files.createSymbolicLink(source.toPath(), outside.toPath())
-            recoverLegacyPlaylistCovers(connection, files, cache, packageName)
+            val directory =
+                try {
+                    Files.createSymbolicLink(source.toPath(), outside.toPath())
+                    cache
+                } catch (error: FileSystemException) {
+                    if (File.separatorChar != '\\') throw error
+                    // Windows may deny symlink creation. Model the same canonical parent mismatch
+                    // with a real, non-empty file and a different trusted directory.
+                    outside.copyTo(source)
+                    object : File(cache.path) {
+                        override fun getCanonicalFile(): File = files.canonicalFile
+                    }
+                }
+            recoverLegacyPlaylistCovers(connection, files, directory, packageName)
             assertEquals(uri, thumbnail(connection))
             assertFalse(File(files, "playlist_covers").exists())
         }
@@ -159,13 +175,28 @@ class LegacyPlaylistCoverRecoveryTest {
         fixture { connection, files, cache ->
             val source = File(cache, "playlist_cover_crop_123.jpg").apply { writeBytes(byteArrayOf(6)) }
             insert(connection, uri)
-            assertTrue(source.setReadable(false, false))
-            try {
-                assertFalse(source.canRead())
+
+            fun verifyRecoveryDeferred() {
                 recoverLegacyPlaylistCovers(connection, files, cache, packageName)
                 assertEquals(uri, thumbnail(connection))
-            } finally {
-                assertTrue(source.setReadable(true, true))
+            }
+
+            if (File.separatorChar == '\\') {
+                // Windows enforces an exclusive byte-range lock on reads, but not chmod.
+                RandomAccessFile(source, "rw").use { file ->
+                    file.channel.lock().use {
+                        assertThrows(IOException::class.java) { val _ = source.readBytes() }
+                        verifyRecoveryDeferred()
+                    }
+                }
+            } else {
+                assertTrue(source.setReadable(false, false))
+                try {
+                    assertFalse(source.canRead())
+                    verifyRecoveryDeferred()
+                } finally {
+                    assertTrue(source.setReadable(true, true))
+                }
             }
             recoverLegacyPlaylistCovers(connection, files, cache, packageName)
             assertArrayEquals(byteArrayOf(6), File(thumbnail(connection)).readBytes())

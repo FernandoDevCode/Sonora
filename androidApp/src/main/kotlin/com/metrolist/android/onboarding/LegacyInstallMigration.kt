@@ -2,10 +2,13 @@ package com.metrolist.android.onboarding
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteException
 import androidx.room3.useReaderConnection
 import com.metrolist.android.backup.BackupRestoreManager
 import com.metrolist.android.backup.createFrameworkDatabaseSnapshot
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
+import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.checkAndroidDatabaseVersion
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.settings.ArtistNameAliases
@@ -36,15 +39,16 @@ class LegacyInstallMigration(
     fun hasLegacyInstallation(): Boolean {
         val database = context.getDatabasePath(DATABASE_NAME)
         if (!database.isFile) return false
-        return runCatching {
+        return detectLegacyLibrary(OnboardingManager(context, hasLegacyInstallation = false).isComplete) {
             SQLiteDatabase.openDatabase(database.path, null, SQLiteDatabase.OPEN_READONLY) { }.use { db ->
+                if (db.version == DATABASE_VERSION) return@use false
                 val identity =
                     db.rawQuery("SELECT identity_hash FROM room_master_table WHERE id = 42", null).use { cursor ->
                         if (cursor.moveToFirst()) cursor.getString(0) else null
                     }
                 !isSupportedDatabaseIdentityHash(identity)
             }
-        }.getOrDefault(true)
+        }
     }
 
     suspend fun migrate(): Result<Unit> =
@@ -211,6 +215,19 @@ class LegacyInstallMigration(
     }
 
     companion object {
+        internal fun detectLegacyLibrary(
+            completed: Boolean,
+            probe: () -> Boolean,
+        ): Boolean =
+            try {
+                probe()
+            } catch (_: SQLiteDatabaseCorruptException) {
+                true
+            } catch (_: SQLiteException) {
+                // A locked database is not evidence of a v13 installation. Never reset completed setup on that signal.
+                !completed
+            }
+
         private const val DATABASE_NAME = "song.db"
         private const val RECOVERY_DIRECTORY = "legacy-library-recovery"
         private const val MARKER_STAGING = "staging"
@@ -254,6 +271,7 @@ class LegacyInstallMigration(
                 "2fb42a9dafa38f3e9e8a462999be68db",
                 "7da9431a2e8d9b238b19afa0eb0f51aa",
                 "7c8b061f27f6a6a4ab5266146240d78c",
+                "e7d3143ce9cc8a5b1ec1bd8eae4e6c5a",
             )
 
         internal fun isSupportedDatabaseIdentityHash(identity: String?): Boolean = identity in SUPPORTED_DATABASE_IDENTITY_HASHES

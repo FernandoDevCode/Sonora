@@ -15,6 +15,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.metrolist.android.App
+import com.metrolist.android.BuildConfig
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.playback.isForegroundStartDenied
@@ -240,13 +241,13 @@ class RecognitionWidgetService : Service() {
             if (isActiveOrPending) stop(context)
         }
 
-        private const val EXTRA_START_TOKEN = "com.metrolist.music.recognizer.EXTRA_START_TOKEN"
-        private const val EXTRA_PROJECTION_RESULT_CODE = "com.metrolist.music.recognizer.EXTRA_PROJECTION_RESULT_CODE"
-        private const val EXTRA_PROJECTION_DATA = "com.metrolist.music.recognizer.EXTRA_PROJECTION_DATA"
+        private const val EXTRA_START_TOKEN = "${BuildConfig.APPLICATION_ID}.recognizer.EXTRA_START_TOKEN"
+        private const val EXTRA_PROJECTION_RESULT_CODE = "${BuildConfig.APPLICATION_ID}.recognizer.EXTRA_PROJECTION_RESULT_CODE"
+        private const val EXTRA_PROJECTION_DATA = "${BuildConfig.APPLICATION_ID}.recognizer.EXTRA_PROJECTION_DATA"
 
-        const val ACTION_STOP = "com.metrolist.music.recognizer.STOP"
-        const val ACTION_START = "com.metrolist.music.recognizer.START"
-        const val ACTION_TOGGLE = "com.metrolist.music.widget.recognizer.TOGGLE"
+        const val ACTION_STOP = "${BuildConfig.APPLICATION_ID}.recognizer.STOP"
+        const val ACTION_START = "${BuildConfig.APPLICATION_ID}.recognizer.START"
+        const val ACTION_TOGGLE = "${BuildConfig.APPLICATION_ID}.widget.recognizer.TOGGLE"
         private const val CHANNEL_ID = "widget_recognition"
         private const val NOTIFICATION_ID = 1500
     }

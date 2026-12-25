@@ -59,6 +59,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -73,11 +75,13 @@ import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home_load_failed
 import com.metrolist.shared.generated.resources.home_offline_empty
 import com.metrolist.shared.generated.resources.no_playable_items
 import com.metrolist.shared.generated.resources.pin_to_speed_dial
 import com.metrolist.shared.generated.resources.player_not_ready
+import com.metrolist.shared.generated.resources.podcasts
 import com.metrolist.shared.generated.resources.recognize_music
 import com.metrolist.shared.generated.resources.refresh
 import com.metrolist.shared.generated.resources.refreshing
@@ -90,6 +94,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.settings.LibraryFilterType
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
@@ -101,6 +106,7 @@ import com.metrolist.shared.ui.localizedYouTubeRequestError
 import com.metrolist.shared.ui.menu.MediaMenuModel
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
+import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
 import com.metrolist.shared.ui.requestErrorMessage
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.HomeShelf
@@ -134,6 +140,7 @@ fun HomeScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToRecognition: () -> Unit = {},
     onNavigateToWrapped: () -> Unit = {},
+    onSearchInApp: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onNavigateToVideoBrowse: (String, String?, String) -> Unit = onNavigateToBrowse,
     onNavigateToHomeSection: (HomeShelf) -> Unit = {},
@@ -320,6 +327,17 @@ fun HomeScreen(
     val onShowSurpriseMenu: () -> Unit = remember { { showSpeedDialSurpriseMenu = true } }
     val currentSongId = remember(currentSong) { derivedStateOf { currentSong.value?.id } }
 
+    val phoneHome = !isTv && !LocalUseDesktopUi.current
+    val windowSize = LocalWindowInfo.current.containerSize
+    val width = with(LocalDensity.current) { windowSize.width.toDp() }
+    val shelves = if (phoneHome && selectedChip == null) viewModel.shared.shelfCache.build(uiState, sharedText, width) else null
+    val feed =
+        remember(shelves, isHomeItemEnabled) {
+            shelves?.let { buildSonoraHomeFeed(it, isHomeItemEnabled) }
+        }
+    val podcastLabel = stringResource(Res.string.podcasts)
+    val podcastFilter = uiState.chips.firstOrNull { it.matchesPodcastTab(podcastLabel) }
+    val hidePodcasts = Settings.shared.hidePodcasts
     val homeContent: @Composable () -> Unit = {
         val layoutTrackModifier =
             if (startupPresentation != null && !startupPresentation.homeLaidOut) {
@@ -330,6 +348,7 @@ fun HomeScreen(
         HomeContent(
             uiState = uiState,
             shelfCache = viewModel.shared.shelfCache,
+            shelves = feed?.remaining,
             onLoadMore = viewModel.shared::loadMoreSections,
             text = sharedText,
             onVideoItemClick = onVideoItemClick,
@@ -356,6 +375,7 @@ fun HomeScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
+                    .then(if (phoneHome) Modifier.sonoraHomeBackground() else Modifier)
                     .then(layoutTrackModifier)
                     .focusGroup()
                     .focusRestorer(),
@@ -374,6 +394,23 @@ fun HomeScreen(
                         ) {
                             Text(stringResource(if (showTopRefreshIndicator) Res.string.refreshing else Res.string.refresh))
                         }
+                    }
+                }
+                if (phoneHome) {
+                    item(key = "sonora_media") {
+                        SonoraMediaTabs(
+                            podcastsSelected = selectedChip?.matchesPodcastTab(podcastLabel) == true,
+                            hidePodcasts = hidePodcasts,
+                            onMusic = { if (selectedChip != null) viewModel.shared.toggleChip(null) },
+                            onPodcasts = {
+                                if (podcastFilter == null) {
+                                    onSearchInApp(podcastLabel)
+                                } else if (selectedChip != podcastFilter) {
+                                    viewModel.shared.toggleChip(podcastFilter)
+                                }
+                            },
+                            onSearch = onSearchInApp,
+                        )
                     }
                 }
                 when {
@@ -406,9 +443,48 @@ fun HomeScreen(
                     }
 
                     else -> {
-                        item {
+                        if (feed != null) {
+                            if (shelves.isNullOrEmpty()) {
+                                item(key = "sonora_empty") {
+                                    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                                        TextButton(onClick = ::refreshHome, enabled = !showTopRefreshIndicator) {
+                                            Text(stringResource(Res.string.refresh))
+                                        }
+                                        TextButton(onClick = { onNavigateToLibrary(null) }) {
+                                            Text(stringResource(Res.string.filter_library))
+                                        }
+                                    }
+                                }
+                            }
+                            if (feed.features.isNotEmpty()) {
+                                item(key = "sonora_feature") {
+                                    SonoraSpotlight(feed.features, onHomeItemClick, onItemLongClick)
+                                }
+                            }
+                            for (shelf in feed.rails) {
+                                item(key = "sonora_rail_" + shelf.key) {
+                                    SonoraRail(
+                                        shelf,
+                                        onHomeItemClick,
+                                        onItemLongClick,
+                                        isHomeItemEnabled,
+                                        onNavigateToHomeSection,
+                                        onPlaySongs,
+                                        onShuffleSongs,
+                                        onPlayAlbum,
+                                    )
+                                }
+                            }
+                            if (feed.mixes.isNotEmpty()) {
+                                item(key = "sonora_mixes") { SonoraMixes(feed.mixes, onHomeItemClick, onItemLongClick) }
+                            }
+                            if (feed.artists.isNotEmpty()) {
+                                item(key = "sonora_artists") { SonoraArtists(feed.artists, onNavigateToArtist) }
+                            }
+                        }
+                        item(key = "home_chips") {
                             ChipShelf(
-                                options = uiState.chips,
+                                options = if (phoneHome) uiState.chips.filterNot { it.matchesPodcastTab(podcastLabel) } else uiState.chips,
                                 selectedOption = selectedChip,
                                 onSelectionChange = viewModel.shared::toggleChip,
                                 label = { it.title },

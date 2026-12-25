@@ -329,7 +329,7 @@ private fun buildIntegrationsRegistry(
         host.onDiscordSettingsChanged()
     }
 
-    builder.page(
+    builder.takeIf { DiscordDefaults.available }?.page(
         id = SettingsPageId.DISCORD,
         title = stringResource(Res.string.brand_discord),
         subtitle =
@@ -833,7 +833,7 @@ private fun buildIntegrationsRegistry(
     builder.rootGroup(
         stringResource(Res.string.integrations),
         *listOfNotNull(
-            SettingsPageId.DISCORD,
+            SettingsPageId.DISCORD.takeIf { DiscordDefaults.available },
             SettingsPageId.SCROBBLING,
             SettingsPageId.DEVICE_CONNECT.takeIf { host.deviceConnect != null },
             SettingsPageId.REMOTE_API.takeIf { remoteApiSupported },

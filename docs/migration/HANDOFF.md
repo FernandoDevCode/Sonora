@@ -1,27 +1,32 @@
 # Sonora • Continuidade da migração
 
-**23/12/2026 · B2, fases 3–6 implementadas para teste interno, fase 7 pendente · Windows**
+**25/12/2026 · B6 · 17D em preparação • homologação da 17C pendente**
 
-Retomar pelo [guia](../../AGENTS.md), [plano](MASTER_PLAN.md) §§4–7 e [referência B1](BASELINE.md). Conferir Git antes de continuar. Branch local `feature/sonora-catalogs`, implementação `87b64e4bf00d017dc238ccc224e187622629a824`, base B1 `f1b21edc`. Sem push, release, alteração de versão ou escrita no N-Stop.
+Branch local `feature/sonora-catalogs`, base local anterior `dd59cbff`. Consolidação B2–B6 e preparação da CI manual autorizadas somente na branch. [Guia](../../AGENTS.md), [plano](MASTER_PLAN.md) §§3, 5–8 e [referência B1](BASELINE.md). N-Stop somente para leitura. Referência visual [v252](https://github.com/FernandoDevCode/N-STOP/releases/tag/sonora-exp-db8df3359891).
 
-## APK e ambiente
+## Referência interna da fase 16
 
-- APK local `build/Sonora-B2-B7E8DAC9.apk` com SHA-256 `b7e8dac9eca85868e3027e7b742872eecfe69743813daaa089aeb299e5e6e1b4`. apksigner e aapt passaram para arm64-v8a, armeabi-v7a, x86 e x86_64.
-- Metrolist Debug, standardDebug `com.metrolist.music.debug` 14.2.0 (157). Assinatura SHA-256 `bae2cee9e4d52d5f10c85ff84113fb7b6c4e399d3bf0d55290bc9a0f605797b0`, igual à base local. B1 guardado em `build/b1/sonora-b1.apk`. O B2 atualiza o debug compatível e migra o banco. Preservar backup, não reinstalar a base antiga sobre o banco 73.
-- Gradle 9.9.3, SDK 37.2, NDK 30.0.16248370 e CMake 4.1.2 instalados. Usar Temurin 25.0.5.1+2 local. O JBR 25.0.4 falha na verificação de segurança. Não limpar build/b1.
+- Fernando aprovou os seis testes físicos do APK `1B29CB5C`. A revisão `build/Sonora-B6-5F91D67F.apk` (SHA-256 `5F91D67F663CF9C7CDF7E754B9215390B09CB68A5155A92C0504B340537A0AE1`) preserva as Curtidas de visitante no logout. A atualização interna preservou duas Curtidas e a fila. Conta real ainda pendente. Esses APKs antecedem a desvinculação.
+- Fernando transferiu as pendências físicas do [§7](MASTER_PLAN.md) para a candidata no Redmi Note 14. Sem emulador. P0 bloqueia publicação e P1 bloqueia a estável. Validar conta, restauração entre instalações, sessão de duas horas, assinatura e tráfego real. Fazer backup privado antes de trocar de pacote.
 
-```powershell
-$env:JAVA_HOME=(Resolve-Path 'build/b1/jdk-25.0.5.1+2').Path
-$env:GRADLE_OPTS="-Dorg.gradle.java.installations.auto-detect=false -Dorg.gradle.java.installations.paths=$env:JAVA_HOME"
-.\gradlew.bat :androidApp:assembleStandardDebug --no-daemon --max-workers=2 '-Porg.gradle.java.installations.auto-detect=false' "-Porg.gradle.java.installations.paths=$env:JAVA_HOME"
-```
+## Fase 17A • Isolamento dos serviços
 
-## Mudanças e evidências
+- `SonoraNetworkPolicy`, `SharedHttp` e `MetrolistPlayerConfigRepository` bloqueiam destinos conhecidos do Metrolist e ignoram configuração remota do player e seu cache. Mantidos InnerTubeX fixado, player, Google/YouTube direto e uso sem conta. Listen Together exige servidor independente, filtra preferências e sessões antigas e usa convites locais.
+- Sem canal de atualização herdado, verificação de domínio, envio ao Sentry, proxy Lyprio ou identificação OAuth do Discord do Metrolist. Automação de publicação herdada suspensa no clone. Preservados créditos e GPL. O código de origem, dependências fixadas, submódulos e referências de licença não são serviços do app. Para compilar sem contato externo, usar caches locais e `--offline`.
+- O DEX conserva referências para bloqueios, leitura de links antigos e um endereço Faraday embutido no InnerTubeX, desativado e bloqueado. Tráfego real ainda não aferido.
 
-- Android exibe Tudo, YT Music e YouTube nos resultados. WEB em sessão anônima isolada, filtro de vídeos, continuação, deduplicação, cancelamento e nova tentativa por fonte. WEB_REMIX mantém os filtros nativos. Na prova JVM com o filtro WEB, a consulta NASA do B1 retornou 20 + 20 IDs distintos, HTTP 200. Nenhum deles apareceu na primeira resposta de vídeos WEB_REMIX. Não extrapolar para todo o catálogo.
-- SongCatalog por seleção. YouTube usa o ID escolhido em áudio e vídeo, inclusive na pré-carga. Cache de resolução separado. Curtidas e fila usam a serialização existente. Banco 72 → 73 adiciona origem opcional por evento e entrada de playlist. Registros antigos permanecem sem origem.
-- Build integrado de 13 min 23 s. Passaram SonoraCatalogTest (4), AndroidDatabaseMigrationTest (6, APIs 24/29/34) e SonoraExactVideoTest (1). Migração SQL 72 → 73 também conferida em memória. Escapes Compose, ktlint dos arquivos alterados e diff conferidos. Recompilação após formatação e teste de seleção Android passaram em 1 min 51 s.
+## Fase 17B • Identidade e assinatura
 
-## Próxima ação
+- Android `io.github.fernandodevcode.sonora`, variantes `.debug` e `.benchmark` separadas. Namespace de classes preservado. Ações, widgets e atalhos por variante. Links `sonora://`. Versão 14.2.0 (157), banco 73. Sem emulador.
+- [Assinatura local](../../scripts/sonora-signing.ps1) fora do Gradle. Chave RSA 4096, alias `sonora`, em `%LOCALAPPDATA%\Sonora\Signing`, acesso restrito à conta Windows, senha via DPAPI. SHA-256 do certificado `5156FA52CF815E9B57D2C427A7ED9E8E992702459DD1B563F723968491257578`. **Fernando ainda precisa exportar uma cópia externa protegida por senha própria** conforme [plano §8](MASTER_PLAN.md). Exportação e reabertura testadas apenas com chave descartável. Não gerar outra identidade.
+- Candidata `build/Sonora-17C-EBA6E5B4.apk`, idêntica ao APK assinado na 17B, SHA-256 `EBA6E5B4F65C0BC5BC944AC64AF7072B76BEE26F7CBA18196B2D804357E1C113`. Certificado único, v2/v3, ZIP, alinhamento 16 KB, pacote e atalhos conferidos. Quatro provedores e três atalhos em cada manifesto e conjunto de recursos debug/release. Teste físico informado por Fernando.
+- Gradle offline, JDK 25 local de B1, 6 GB G1 e dois workers. `:shared:testAndroidHostTest` (407), `:androidApp:testStandardDebugUnitTest` (67) e `:androidApp:assembleStandardRelease` passaram, zero falhas ou ignorados. Lint vital sem erros ou avisos. Log final `build/b1/b17signed.log`. Windows reteve recursos gerados de debug na primeira tentativa. Pasta separada sem apagar os arquivos.
 
-Homologar no celular sem conta. Buscar um remix em YouTube, alternar áudio/vídeo, curtir, encerrar o processo e tocar pelas Curtidas. Repetir com YT Music, mesmo ID, fila e playlist mistas. Conferir histórico, avanço, cache frio/quente, downloads, SABR, falhas e conta opcional conforme §7. Registrar IDs, áudio audível, aparelho e rede. Sem evidência física, P0/P1 continuam pendentes. Sincronização remota e restauração completa ainda não homologadas. Não iniciar B3 antes da aprovação física de B2.
+## 17D • Distribuição e próxima ação
+
+- Anexos públicos baixados novamente, hashes conferidos. Os 176 arquivos do complemento de fontes coincidem com a árvore de trabalho. A exclusão do antigo XML de atalhos está nas instruções do ZIP. A tag permanece na base original.
+- Executar Build Android, variante `release`, na branch de desenvolvimento. A CI deve testar e arquivar o APK sem assinatura por sete dias, sem acesso à chave definitiva. Conferir o commit e comparar o conteúdo com a candidata antes de qualquer mudança de canal.
+
+- Gradle offline confirmou testes e APK atualizados sem repetir suítes inalteradas (`build/b1/b17candidate.log`). Os 607 arquivos da saída sem assinatura coincidem byte a byte com a candidata, além dos três metadados de assinatura. Certificado, v2/v3 e alinhamento de 16 KB reconferidos. Sem mudança no código do app.
+- Fernando testou a candidata e adiou os ajustes de visual. Completar os cenários de `build/Sonora-17C-Redmi.txt`. Manter o app antigo e seu ZIP privado. Instalar ao lado, testar sem conta antes de restaurar, depois conferir biblioteca, conta, fila, downloads e sessão longa. O backup não inclui a mídia offline.
+- Registrar Android/HyperOS, redes, conta, cenário e evidência sanitizada no §7. Tráfego real por app, SABR e testes físicos ainda sem comprovação na candidata. Pré-release pública [17C](https://github.com/FernandoDevCode/Sonora/releases/tag/sonora-17c-eba6e5b4) autorizada por Fernando. Tag na base adee230d e fontes complementares anexadas. SHA-256 dos dois anexos conferidos no GitHub. Procedimento de promoção, atualização manual e recuperação no plano §8. Sem mudança de APK ou publicação na 17D. Antes da estável, fechar §7, validar cópia externa da chave e rastreabilidade e obter autorização.

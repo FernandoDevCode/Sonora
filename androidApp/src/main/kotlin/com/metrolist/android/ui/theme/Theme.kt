@@ -37,6 +37,7 @@ import androidx.core.view.WindowCompat
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.FocusOutlineProvider
 import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
@@ -81,8 +82,14 @@ fun MetrolistTheme(
 
     val contrast = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) rememberSystemContrast(context) else 0f
 
+    val useSonoraPalette =
+        !useSystemDynamicColor && !themeColorFromArtwork && themeColor == DefaultThemeColor &&
+            Settings.shared.selectedThemeColor == 0L && paletteStyle == ThemePaletteStyle.DYNAMIC && contrast == 0f
+
     val playerDarkColorScheme =
-        if (useSystemDynamicColor) {
+        if (useSonoraPalette) {
+            SonoraDarkScheme
+        } else if (useSystemDynamicColor) {
             val configuration = LocalConfiguration.current
             val wallpaperSeed = colorResource(android.R.color.system_accent1_500)
             remember(context, configuration, contrast, paletteStyle, wallpaperSeed) {
@@ -106,7 +113,9 @@ fun MetrolistTheme(
         }
 
     val baseColorScheme =
-        if (useSystemDynamicColor) {
+        if (useSonoraPalette) {
+            if (darkTheme) SonoraDarkScheme else SonoraLightScheme
+        } else if (useSystemDynamicColor) {
             val configuration = LocalConfiguration.current
             val wallpaperSeed = colorResource(android.R.color.system_accent1_500)
             remember(context, configuration, darkTheme, contrast, paletteStyle, wallpaperSeed) {

@@ -1,5 +1,4 @@
 package com.metrolist.shared.utils
 
-import com.metrolist.shared.BuildConfig
-
-fun isCrashReportingAvailable(appVersion: String = BuildConfig.APP_VERSION): Boolean = '+' !in appVersion
+// Restoring a backup must never reactivate the upstream crash collector.
+fun isCrashReportingAvailable(): Boolean = false

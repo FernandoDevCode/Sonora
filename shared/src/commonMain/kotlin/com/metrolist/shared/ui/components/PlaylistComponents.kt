@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -47,10 +49,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.edit_playlist
+import com.metrolist.shared.generated.resources.library_cover_liked
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
+import com.metrolist.shared.ui.theme.sonoraTitle
 import com.metrolist.shared.utils.highResolutionArtworkUrl
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -72,30 +77,47 @@ fun PlaylistHeader(
     titleModifier: Modifier = Modifier,
     actions: @Composable (() -> Unit)? = null,
 ) {
+    val resolvedCover = cover ?: playlist?.let(::libraryCover)
+    val likedCover =
+        LocalSonoraMobile.current && resolvedCover == Res.drawable.library_cover_liked && playlist?.customThumbnail.isNullOrBlank()
     CollectionHeader(
+        landscapeCover = likedCover,
         isWide = isWide,
         isMedium = isMedium,
         modifier = modifier,
         mediumArtworkSize = mediumArtworkSize,
         artwork = { artworkModifier, cornerRadius ->
-            PlaylistHeaderArtwork(
-                playlist = playlist,
-                cover = cover ?: playlist?.let(::libraryCover),
-                previewThumbnail = previewThumbnail,
-                fallbackIcon = fallbackIcon,
-                modifier = artworkModifier.clip(RoundedCornerShape(cornerRadius)),
-            )
+            if (likedCover) {
+                LikedCollectionArtwork(artworkModifier.clip(RoundedCornerShape(cornerRadius)))
+            } else {
+                PlaylistHeaderArtwork(
+                    playlist = playlist,
+                    cover = resolvedCover,
+                    previewThumbnail = previewThumbnail,
+                    fallbackIcon = fallbackIcon,
+                    modifier = artworkModifier.clip(RoundedCornerShape(cornerRadius)),
+                )
+            }
         },
         actions = actions,
     ) {
         PlaylistTitleAndDescription(
             playlist,
-            MaterialTheme.typography.headlineMediumEmphasized,
+            sonoraTitle(MaterialTheme.typography.headlineMediumEmphasized),
             onEdit,
             songCountLabel,
             onAuthorClick,
             titleModifier,
         )
+    }
+}
+
+@Composable
+private fun LikedCollectionArtwork(modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val wash = Brush.linearGradient(listOf(scheme.primary.copy(alpha = 0.3f), scheme.surfaceVariant, scheme.background))
+    Box(modifier.background(wash), contentAlignment = Alignment.Center) {
+        Icon(MetrolistIcons.Filled.Favorite, null, Modifier.size(96.dp), tint = scheme.primary.copy(alpha = 0.6f))
     }
 }
 
@@ -186,7 +208,7 @@ private fun PlaylistTitleAndDescription(
                 }
                 Text(
                     text = author,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = if (LocalSonoraMobile.current) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

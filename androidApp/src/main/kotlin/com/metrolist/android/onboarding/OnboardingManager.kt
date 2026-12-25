@@ -17,7 +17,7 @@ class OnboardingManager(
         get() = preferences.getBoolean(KEY_COMPLETE, false)
 
     fun complete() {
-        preferences.edit { putBoolean(KEY_COMPLETE, true) }
+        preferences.edit(commit = true) { putBoolean(KEY_COMPLETE, true) }
     }
 
     companion object {

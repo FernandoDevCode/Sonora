@@ -186,7 +186,9 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
 import com.metrolist.shared.ui.theme.rememberReducedMotion
+import com.metrolist.shared.ui.theme.sonoraHeading
 import com.metrolist.shared.ui.tv.TvReorderScrollTarget
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.DragScrollableColumn
@@ -1028,11 +1030,13 @@ private fun QueueSectionHeading(text: String) {
     Text(
         text = text,
         style =
-            MaterialTheme.typography.titleLarge.copy(
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = 28.sp,
-                letterSpacing = 0.sp,
+            sonoraHeading(
+                MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 28.sp,
+                    letterSpacing = 0.sp,
+                ),
             ),
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1511,7 +1515,7 @@ private fun TrackItem(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 60.dp)
+                .heightIn(min = if (LocalSonoraMobile.current) 68.dp else 60.dp)
                 .tvFocusHighlight(shape)
                 .currentSongSemantics(isActive, isPlaying)
                 .cursorContextMenu(contextMenu)
@@ -1560,8 +1564,10 @@ private fun TrackItem(
             Box(
                 modifier =
                     Modifier
-                        .squareArtworkSlot(44.dp, if (isActive) 1f else track.thumbnailAspectRatio)
-                        .graphicsLayer { rotationZ = artworkRotation.value }
+                        .squareArtworkSlot(
+                            if (LocalSonoraMobile.current) 52.dp else 44.dp,
+                            if (isActive) 1f else track.thumbnailAspectRatio,
+                        ).graphicsLayer { rotationZ = artworkRotation.value }
                         .clip(artworkShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
@@ -1604,7 +1610,7 @@ private fun TrackItem(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = 20.sp,
-                            letterSpacing = 0.15.sp,
+                            letterSpacing = if (LocalSonoraMobile.current) (-0.15).sp else 0.15.sp,
                         ),
                     maxLines = if (Settings.shared.multilineSongTitles) 3 else 1,
                     overflow = TextOverflow.Ellipsis,

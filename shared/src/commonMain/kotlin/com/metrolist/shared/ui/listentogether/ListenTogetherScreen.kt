@@ -366,14 +366,18 @@ fun ListenTogetherScreen(
                 roomCode = it.filter { char -> char.isLetterOrDigit() }.take(ROOM_CODE_LENGTH).uppercase()
             },
             onCreateRoom = {
-                if (username.isBlank()) {
+                if (serverUrl.isBlank()) {
+                    onNavigateToSettings()
+                } else if (username.isBlank()) {
                     usernameError = usernameRequired
                 } else {
                     manager.createRoom()
                 }
             },
             onJoinRoom = {
-                if (username.isBlank()) {
+                if (serverUrl.isBlank()) {
+                    onNavigateToSettings()
+                } else if (username.isBlank()) {
                     usernameError = usernameRequired
                 } else if (roomCode.length == ROOM_CODE_LENGTH) {
                     manager.joinRoom(roomCode)
@@ -546,7 +550,9 @@ internal fun listenTogetherSettingsPage(
             choice(
                 id = "listenTogetherServer",
                 title = stringResource(Res.string.listen_together_server),
-                valueLabel = servers.firstOrNull { it.url == serverUrl }?.let { serverName(it) } ?: serverUrl,
+                valueLabel =
+                    servers.firstOrNull { it.url == serverUrl }?.let { serverName(it) }
+                        ?: serverUrl.ifBlank { stringResource(Res.string.not_set) },
                 choices =
                     servers.map {
                         SettingsChoice(
@@ -1569,11 +1575,11 @@ private fun ListenTogetherRoomScreen(
         actions = {
             var isShiftPressed by remember { mutableStateOf(false) }
             val shareParty = {
-                val link = manager.roomLink(useParty = true) ?: ShareUrls.party(roomState.roomCode, true)
+                val link = manager.roomLink() ?: ShareUrls.party(roomState.roomCode)
                 onCopyText(copyLinkLabel, link)
             }
             val shareNormal = {
-                val link = manager.roomLink(useParty = false) ?: ShareUrls.party(roomState.roomCode, false)
+                val link = manager.roomLink() ?: ShareUrls.party(roomState.roomCode)
                 onCopyText(copyLinkLabel, link)
             }
             IconButton(

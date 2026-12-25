@@ -130,8 +130,8 @@ enum class UpdateFailure { CHECK, NO_APK, DOWNLOAD, DIGEST, INSTALL }
 
 object AppUpdateManager {
     const val CHANNEL_ID = "updates"
-    private const val RELEASES_URL = "https://api.github.com/repos/MetrolistGroup/Metrolist/releases?per_page=50"
-    private const val NIGHTLY_RELEASE_URL = "https://api.github.com/repos/MetrolistGroup/Metrolist/releases/tags/$NIGHTLY_TAG"
+    private const val RELEASES_URL = ""
+    private const val NIGHTLY_RELEASE_URL = ""
     private const val NOTIFICATION_ID = 1400
     private const val INSTALL_RESULT_NOTIFICATION_ID = 1401
     private const val INSTALL_PROMPT_NOTIFICATION_ID = 1402
@@ -182,6 +182,7 @@ object AppUpdateManager {
         errorMessage: String,
         attemptToken: String? = null,
     ) {
+        if (!BuildConfig.UPDATER_ENABLED) return
         val detail = errorMessage.trim().takeIf { it.isNotEmpty() } ?: return
         if (autoInstallRunning.get()) return
         val current = mutableState.value
@@ -254,7 +255,7 @@ object AppUpdateManager {
     suspend fun loadReleaseHistory() =
         withContext(Dispatchers.IO) {
             operationMutex.withLock {
-                if (mutableReleases.value.isEmpty()) mutableReleases.value = cachedReleases()
+                if (BuildConfig.UPDATER_ENABLED && mutableReleases.value.isEmpty()) mutableReleases.value = cachedReleases()
             }
         }
 
@@ -354,6 +355,7 @@ object AppUpdateManager {
         crashRecovery: Boolean = false,
         skipVerification: Boolean = false,
     ) {
+        if (!BuildConfig.UPDATER_ENABLED) return
         if (!downloadOnce(context, release, crashRecovery, skipVerification) || !release.isNightly) return
         // A nightly rebuilt after the check replaced its asset. The fresh digest still comes from the GitHub API,
         // and the signing-key check still applies to the new package.
@@ -544,6 +546,7 @@ object AppUpdateManager {
         playbackActive: Flow<Boolean>,
     ) {
         // After a failed install (root revoked, Shizuku stopped) wait for the next launch instead of retrying hourly.
+        if (!BuildConfig.UPDATER_ENABLED) return
         if (autoInstallFailed || !Settings.shared.autoInstallUpdates || !canInstallWithoutPrompt(context)) return
         if (!autoInstallRunning.compareAndSet(false, true)) return
         try {
@@ -572,6 +575,7 @@ object AppUpdateManager {
         crashRecovery: Boolean = false,
     ): Boolean =
         withContext(Dispatchers.IO) {
+            if (!BuildConfig.UPDATER_ENABLED) return@withContext false
             nextAttemptToken()
             cancelInstallPromptNotification(context)
             cancelInstallResultNotification(context)

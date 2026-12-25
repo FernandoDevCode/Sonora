@@ -22,7 +22,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import java.io.File
 import java.io.OutputStream
-import java.net.URI
 import java.util.Base64
 import java.util.Locale
 import java.util.Properties
@@ -801,48 +800,11 @@ val generateBuildConfig =
                 .environmentVariable("CONFIGURATION")
                 .orNull
                 ?.let { !it.equals("Release", ignoreCase = true) }
-        val debugValue: Boolean = metrolistDebugProp ?: xcodeDebug ?: !isReleaseTask
-        val lyprioBaseUrl =
-            providers
-                .gradleProperty("LYPRIO_BASE_URL")
-                .filter { it.isNotEmpty() }
-                .orElse(providers.environmentVariable("LYPRIO_BASE_URL").filter { it.isNotEmpty() })
-                .orElse(providers.provider { localProperties.getProperty("LYPRIO_BASE_URL").orEmpty() }.filter { it.isNotEmpty() })
-                .orElse(providers.provider { "" })
-                .get()
-                .trim()
-        val lyprioHmacKey =
-            providers
-                .gradleProperty("LYPRIO_HMAC_KEY")
-                .filter { it.isNotEmpty() }
-                .orElse(providers.environmentVariable("LYPRIO_HMAC_KEY").filter { it.isNotEmpty() })
-                .orElse(providers.provider { localProperties.getProperty("LYPRIO_HMAC_KEY").orEmpty() }.filter { it.isNotEmpty() })
-                .orElse(providers.provider { "" })
-                .get()
-                .trim()
-        require(lyprioBaseUrl.isBlank() == lyprioHmacKey.isBlank()) {
-            "LYPRIO_BASE_URL and LYPRIO_HMAC_KEY must be configured together"
-        }
-        if (lyprioBaseUrl.isNotBlank()) {
-            val uri = URI(lyprioBaseUrl)
-            require(
-                !uri.host.isNullOrBlank() &&
-                    uri.rawUserInfo == null &&
-                    uri.rawQuery == null &&
-                    uri.rawFragment == null &&
-                    (
-                        (uri.scheme == "https" && (uri.port == -1 || uri.port == 443)) ||
-                            (debugValue && uri.scheme == "http")
-                    ),
-            ) { "LYPRIO_BASE_URL must use HTTPS on port 443; HTTP is allowed only in debug builds" }
-            require(Base64.getDecoder().decode(lyprioHmacKey).size == 32) {
-                "LYPRIO_HMAC_KEY must be a base64-encoded 32-byte key"
-            }
-        }
+        // Never embed the upstream lyrics proxy or its signing credential.
         inputs.property("lastFmKey", buildsFoss.map { if (it) committedLastFmKey else lastFmKey })
         inputs.property("lastFmSecret", buildsFoss.map { if (it) committedLastFmSecret else lastFmSecret })
-        inputs.property("lyprioBaseUrl", buildsFoss.map { if (it) "" else lyprioBaseUrl })
-        inputs.property("lyprioHmacKey", buildsFoss.map { if (it) "" else lyprioHmacKey })
+        inputs.property("lyprioBaseUrl", "")
+        inputs.property("lyprioHmacKey", "")
         inputs.property("appVersion", appVersion)
         inputs.property("bundledLanguageTags", bundledLanguageTags.joinToString(","))
 

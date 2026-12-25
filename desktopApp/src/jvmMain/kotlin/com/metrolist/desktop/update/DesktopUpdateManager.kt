@@ -39,7 +39,7 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 object DesktopUpdateManager {
-    private const val API_BASE = "https://api.github.com/repos/MetrolistGroup/Metrolist"
+    private const val API_BASE = ""
     internal const val RELEASES_URL = "$API_BASE/releases?per_page=50"
     private const val REGISTRY_PATH = "Software\\Metrolist\\Desktop"
     private const val MAX_MANAGER_BYTES = 128L * 1024 * 1024
@@ -62,6 +62,7 @@ object DesktopUpdateManager {
     suspend fun checkForRecovery(): Result<RecoveryRelease?> =
         withContext(Dispatchers.IO) {
             runCatching {
+                if (API_BASE.isBlank()) return@runCatching null
                 val releasesJson = getReleaseJson(RELEASES_URL)
                 // A crash offers the nightly even on the stable channel, since it may already carry the fix.
                 (findUpdate(releasesJson, BuildConfig.APP_VERSION) ?: newNightly(parseReleases(releasesJson), confirm = false))
@@ -80,6 +81,7 @@ object DesktopUpdateManager {
     suspend fun check(): Result<List<GitHubDesktopRelease>> =
         withContext(Dispatchers.IO) {
             runCatching {
+                if (API_BASE.isBlank()) return@runCatching emptyList()
                 Settings.shared.lastUpdateCheckAttemptTimestamp = System.currentTimeMillis()
                 val releases = parseReleases(getReleaseJson(RELEASES_URL))
                 currentCoroutineContext().ensureActive()
@@ -92,6 +94,7 @@ object DesktopUpdateManager {
     suspend fun cachedReleases(): List<GitHubDesktopRelease> =
         withContext(Dispatchers.IO) {
             runCatching {
+                if (API_BASE.isBlank()) return@runCatching emptyList()
                 if (Settings.shared.updateCacheSource != "desktop-github-releases-metrolist-v1") {
                     Settings.shared.cachedUpdateReleasesJson = ""
                     Settings.shared.lastUpdateCheckTimestamp = 0L
@@ -135,7 +138,7 @@ object DesktopUpdateManager {
             .firstOrNull { (includePrereleases || !it.prerelease) && isNewerDesktopVersion(it.version, currentVersion) }
 
     suspend fun canInstall(release: GitHubDesktopRelease): Boolean =
-        withContext(Dispatchers.IO) { release.canInstall(installationRoot() != null) }
+        withContext(Dispatchers.IO) { API_BASE.isNotBlank() && release.canInstall(installationRoot() != null) }
 
     fun cancelDownload() {
         activeDownload?.cancel()
@@ -153,6 +156,7 @@ object DesktopUpdateManager {
         withContext(Dispatchers.IO) {
             mutableDownloadProgress.value = null
             runCatching {
+                check(API_BASE.isNotBlank()) { "Updates disabled" }
                 val root = checkNotNull(installationRoot()) { "Metrolist installation was not found" }.root
                 val release = getRelease("$API_BASE/releases/tags/$tag")
                 val errorMsg = getString(Res.string.update_not_published_stable)
@@ -329,7 +333,7 @@ data class GitHubDesktopRelease(
         }
     val url: String get() =
         nightlyAsset?.takeIf { isNightly }?.downloadUrl
-            ?: "https://github.com/MetrolistGroup/Metrolist/releases/tag/$tagName"
+            ?: ""
 
     internal fun canInstall(registeredInstallation: Boolean): Boolean =
         registeredInstallation &&

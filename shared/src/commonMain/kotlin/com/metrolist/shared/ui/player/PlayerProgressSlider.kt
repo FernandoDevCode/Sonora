@@ -46,6 +46,7 @@ import com.metrolist.shared.ui.components.sliders.progressStepDelayMs
 import com.metrolist.shared.ui.components.sliders.rememberPendingSeekPosition
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -215,7 +216,7 @@ internal fun PlayerProgressSlider(
             animate = active,
             colors =
                 if (isLive) {
-                    val activeColor = MaterialTheme.colorScheme.primary
+                    val activeColor = if (LocalSonoraMobile.current) textBackgroundColor else MaterialTheme.colorScheme.primary
                     val inactiveColor = activeColor.copy(alpha = 0.24f)
                     SliderDefaults.colors(
                         thumbColor = activeColor,
@@ -226,8 +227,8 @@ internal fun PlayerProgressSlider(
                         disabledInactiveTrackColor = inactiveColor,
                     )
                 } else {
-                    val activeColor = MaterialTheme.colorScheme.primary
-                    val inactive = activeColor.copy(alpha = activeColor.alpha * (77f / 255f))
+                    val activeColor = if (LocalSonoraMobile.current) textBackgroundColor else MaterialTheme.colorScheme.primary
+                    val inactive = activeColor.copy(alpha = activeColor.alpha * (if (LocalSonoraMobile.current) 0.22f else 77f / 255f))
                     SliderDefaults.colors(
                         thumbColor = activeColor,
                         activeTrackColor = activeColor,

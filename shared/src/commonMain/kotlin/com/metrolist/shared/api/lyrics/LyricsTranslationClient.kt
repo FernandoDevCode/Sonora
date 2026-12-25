@@ -629,7 +629,7 @@ class LyricsTranslationClient(
             parse = ::extractOpenAiContent,
             applyHeaders = {
                 if (apiKey.isNotBlank()) header("Authorization", "Bearer ${apiKey.trim()}")
-                header("HTTP-Referer", "https://github.com/MetrolistGroup/Metrolist")
+                header("HTTP-Referer", "https://github.com/FernandoDevCode/Sonora")
                 header("X-Title", "Metrolist")
                 applyOpenCodeGoHeaders(provider, url)
             },

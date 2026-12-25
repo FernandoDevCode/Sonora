@@ -10,6 +10,7 @@ package com.metrolist.shared.ui.design.expressive.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -46,9 +48,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -98,6 +104,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 val ExpressiveMiniPlayerHeight = 64.dp
+val SonoraMiniPlayerHeight = 56.dp
 private val ExpressiveMiniPlayerCornerRadius = 32.dp
 private val ExpressiveMiniPlayerRingedArtworkSize = 38.dp
 private val ExpressiveMiniPlayerProgressRingSize = 54.dp
@@ -133,14 +140,26 @@ fun ExpressiveMiniPlayer(
     onSwipePrevious: () -> Unit = onSkipPrevious,
     playbackActionLabel: String? = null,
     playbackActionIcon: ImageVector? = null,
+    sonora: Boolean = false,
+    artworkAccent: Color? = null,
+    onSeekFraction: ((Float) -> Unit)? = null,
 ) {
     val settings = Settings.shared
-    val buttons = settings.expressiveMiniPlayerButtons
+    val buttons =
+        settings.expressiveMiniPlayerButtons.let { configured ->
+            if (sonora) configured.sortedBy { if (it == ExpressiveMiniPlayerButton.LIKE) 0 else 1 } else configured
+        }
+    val playerHeight = if (sonora) SonoraMiniPlayerHeight else ExpressiveMiniPlayerHeight
     val haptics = rememberMetrolistHaptics()
     val scheme = MaterialTheme.colorScheme
-    val containerColor = scheme.primaryContainer
-    val onContainer = scheme.onPrimaryContainer
-    val artworkShape = if (settings.expressiveMiniPlayerCookieArtwork) currentSongArtworkShape() else CircleShape
+    val containerColor = if (sonora) Color(0xFF080B10) else scheme.primaryContainer
+    val onContainer = if (sonora) Color(0xFFF6F5FA) else scheme.onPrimaryContainer
+    val artworkShape =
+        when {
+            settings.expressiveMiniPlayerCookieArtwork -> currentSongArtworkShape()
+            sonora -> RoundedCornerShape(6.dp)
+            else -> CircleShape
+        }
     val marquee = rememberTrackMarquee(song.id, active, 3_000L)
     val layoutDirection = LocalLayoutDirection.current
     val scope = rememberCoroutineScope()
@@ -169,7 +188,7 @@ fun ExpressiveMiniPlayer(
                     } else {
                         false
                     }
-                }.height(ExpressiveMiniPlayerHeight)
+                }.height(playerHeight)
                 .graphicsLayer {
                     translationX = dragOffsetX
                     alpha = if (isVisible) 1f else 0f
@@ -209,22 +228,63 @@ fun ExpressiveMiniPlayer(
                     },
                 ),
         onClick = onExpand,
-        cornerRadius = ExpressiveMiniPlayerCornerRadius,
-        expressive = true,
+        cornerRadius = if (sonora) 13.dp else ExpressiveMiniPlayerCornerRadius,
+        expressive = !sonora,
+        border =
+            if (sonora) {
+                BorderStroke(
+                    0.5.dp,
+                    Brush.linearGradient(listOf(Color(0x57F4F5F7), Color(0x24D4D8E0), Color(0x29858D9B))),
+                )
+            } else {
+                null
+            },
         color = containerColor,
         elevation = 3.dp,
     ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp)) {
-            val controlsMaxWidth = maxWidth * 0.5f
+        val showProgress = settings.showExpressiveMiniPlayerProgress && progressAvailable
+        val decoration =
+            if (sonora) {
+                val accent = artworkAccent ?: Color(0xFFADB7CE)
+                val surface =
+                    Modifier
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    lerp(containerColor, accent, 0.08f),
+                                    lerp(containerColor, accent, 0.13f),
+                                    lerp(containerColor, accent, 0.07f),
+                                ),
+                            ),
+                        ).drawBehind {
+                            drawRect(
+                                Brush.radialGradient(
+                                    listOf(accent.copy(alpha = 0.14f), Color.Transparent),
+                                    center = Offset(size.width * 0.32f, -size.height * 0.9f),
+                                    radius = (size.width * 0.72f).coerceAtLeast(1f),
+                                ),
+                            )
+                        }
+                if (progressAvailable && !showProgress) surface.sonoraRail(song.id, progress, onSeekFraction, layoutDirection) else surface
+            } else {
+                Modifier
+            }
+        val padding = if (sonora) Modifier.padding(horizontal = 6.dp) else Modifier.padding(start = 10.dp, end = 12.dp)
+        BoxWithConstraints(Modifier.fillMaxWidth().then(decoration).then(padding)) {
+            val controlsMaxWidth = if (sonora) (maxWidth * 0.5f).coerceAtLeast(106.dp) else maxWidth * 0.5f
             Row(
-                modifier = Modifier.fillMaxWidth().height(ExpressiveMiniPlayerHeight),
+                modifier = Modifier.fillMaxWidth().height(playerHeight),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val showProgress = settings.showExpressiveMiniPlayerProgress && progressAvailable
-                val artworkSize = if (showProgress) ExpressiveMiniPlayerRingedArtworkSize else 44.dp
+                val artworkSize =
+                    when {
+                        showProgress -> ExpressiveMiniPlayerRingedArtworkSize
+                        sonora -> 37.dp
+                        else -> 44.dp
+                    }
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(if (sonora && !showProgress) 37.dp else 44.dp),
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -288,16 +348,24 @@ fun ExpressiveMiniPlayer(
                         )
                     }
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(if (sonora) 10.dp else 12.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                     Text(
                         text = song.title,
                         style =
-                            MaterialTheme.typography.titleSmall.copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = (-0.2).sp,
-                            ),
+                            if (sonora) {
+                                MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 14.sp,
+                                    lineHeight = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            } else {
+                                MaterialTheme.typography.titleSmall.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = (-0.2).sp,
+                                )
+                            },
                         color = onContainer,
                         maxLines = 1,
                         softWrap = false,
@@ -306,8 +374,8 @@ fun ExpressiveMiniPlayer(
                     )
                     Text(
                         text = song.artists.displayNames(),
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, letterSpacing = 0.sp),
-                        color = onContainer.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = if (sonora) 12.sp else 13.sp, letterSpacing = 0.sp),
+                        color = if (sonora) Color(0xFFADB7CE) else onContainer.copy(alpha = 0.7f),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
@@ -318,13 +386,14 @@ fun ExpressiveMiniPlayer(
                     Spacer(Modifier.width(8.dp))
                     Row(
                         modifier = Modifier.widthIn(max = controlsMaxWidth).height(48.dp).horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (sonora) 10.dp else 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         buttons.forEach { button ->
                             when (button) {
                                 ExpressiveMiniPlayerButton.PREVIOUS -> {
                                     ExpressiveMiniButton(
+                                        sonora = sonora,
                                         icon = MetrolistIcons.Rounded.SkipPrevious,
                                         description = stringResource(Res.string.previous),
                                         background = scheme.onPrimary,
@@ -336,6 +405,8 @@ fun ExpressiveMiniPlayer(
 
                                 ExpressiveMiniPlayerButton.PLAY_PAUSE -> {
                                     ExpressiveMiniButton(
+                                        play = true,
+                                        sonora = sonora,
                                         icon =
                                             playbackActionIcon
                                                 ?: if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
@@ -349,6 +420,7 @@ fun ExpressiveMiniPlayer(
 
                                 ExpressiveMiniPlayerButton.NEXT -> {
                                     ExpressiveMiniButton(
+                                        sonora = sonora,
                                         icon = MetrolistIcons.Rounded.SkipNext,
                                         description = stringResource(Res.string.next),
                                         background = scheme.onPrimary,
@@ -360,6 +432,7 @@ fun ExpressiveMiniPlayer(
 
                                 ExpressiveMiniPlayerButton.PLAYLIST -> {
                                     ExpressiveMiniButton(
+                                        sonora = sonora,
                                         icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
                                         description = stringResource(Res.string.add_to_playlist),
                                         background = scheme.onPrimary,
@@ -374,6 +447,7 @@ fun ExpressiveMiniPlayer(
 
                                 ExpressiveMiniPlayerButton.SUBSCRIBE -> {
                                     ExpressiveMiniButton(
+                                        sonora = sonora,
                                         icon =
                                             if (isArtistSubscribed) {
                                                 MetrolistIcons.Filled.PersonRemove
@@ -400,6 +474,7 @@ fun ExpressiveMiniPlayer(
 
                                 ExpressiveMiniPlayerButton.LIKE -> {
                                     ExpressiveMiniButton(
+                                        sonora = sonora,
                                         icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                                         description =
                                             stringResource(
@@ -427,6 +502,8 @@ fun ExpressiveMiniPlayer(
 private fun ExpressiveMiniButton(
     icon: ImageVector,
     description: String,
+    sonora: Boolean,
+    play: Boolean = false,
     background: Color,
     tint: Color,
     enabled: Boolean,
@@ -435,18 +512,27 @@ private fun ExpressiveMiniButton(
     Box(
         modifier =
             Modifier
-                .size(36.dp)
+                .size(if (sonora) 48.dp else 36.dp)
                 .tvFocusHighlight(CircleShape, scale = 1f)
                 .clip(CircleShape)
-                .background(background)
+                .background(if (sonora) Color.Transparent else background)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = description,
-            tint = if (enabled) tint else tint.copy(alpha = 0.38f),
-            modifier = Modifier.size(22.dp),
+            tint = (if (sonora) Color.White else tint).copy(alpha = if (enabled) 1f else 0.38f),
+            modifier =
+                Modifier.size(
+                    if (!sonora) {
+                        22.dp
+                    } else if (play) {
+                        30.dp
+                    } else {
+                        25.dp
+                    },
+                ),
         )
     }
 }

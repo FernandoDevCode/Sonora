@@ -8,12 +8,15 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Bottom navigation -->
     <!-- Translators: Label for app name in the multiple app screens. -->
-    <string name="app_name" translatable="false">Metrolist</string>
-    <string name="app_name_debug" translatable="false">Metrolist Debug</string>
+    <string name="app_name" translatable="false">Sonora</string>
+    <string name="app_name_debug" translatable="false">Sonora Debug</string>
     <string name="account_menu_license" translatable="false">GPL-3.0 MetrolistGroup</string>
     <!-- Translators: Apple mobile platform name displayed in application information. -->
     <!-- Translators: Navigation label for home in the multiple app screens. -->
     <string name="home">Home</string>
+    <string name="home_music">Music</string>
+    <string name="home_audiobooks">Audiobooks</string>
+    <string name="home_quick_mixes">Quick mixes</string>
     <!-- Translators: Label for offline mode in the app-wide dialogs. -->
     <string name="offline_mode">Offline mode</string>
     <!-- Translators: Label for songs in the multiple app screens. -->
@@ -1538,6 +1541,11 @@
     <string name="legacy_recovery_export_success">Old library exported</string>
     <string name="legacy_recovery_export_failed">Could not export the old library</string>
     <!-- Translators: Result message after importing another app's backup. %1$d songs, %2$d newly liked songs, %3$d playlists, %4$d history plays. -->
+    <string name="sonora_playlist_report">Last playlist import: %1$d requested, %2$d matched, %3$d added. Unmatched: %4$d. Matched but not added (including duplicates): %5$d.</string>
+    <string name="sonora_foreign_preview">Eligible song IDs: %1$d (already in this library: %2$d). Not recoverable: %3$d.\n\nSource playlists: %4$d. History entries: %5$d.\n\nThis merges data with your current library. Downloaded files and custom playback sources are not transferred.</string>
+    <string name="sonora_foreign_report">New song IDs: %1$d. Already present: %2$d. Skipped IDs: %3$d.\nNew likes: %4$d.\nPlaylists processed: %5$d. Skipped: %6$d.\nHistory entries added: %7$d. Skipped: %8$d.</string>
+    <string name="sonora_restore_warning">Restoring replaces the included data and restarts Sonora. Back up your current library first. Only restore a trusted file. It may include signed-in accounts.</string>
+    <string name="sonora_backup_scope">You can use Sonora without signing in. A compatible Sonora backup preserves local playback sources that account sync may omit. Keep the archive private. It may include account credentials. Downloaded media is not included.</string>
     <string name="foreign_import_success">Imported %1$d songs, %2$d likes, %3$d playlists and %4$d plays</string>
     <!-- Translators: Error shown when the selected file is not a backup from a supported music app. -->
     <string name="foreign_import_unsupported">This file is not a backup from a supported music app</string>
@@ -3652,6 +3660,7 @@
     <!-- Translators: Message explaining sentry private in the onboarding. -->
     <string name="onboarding_sentry_private">Credentials, tokens, cookies, and signed URLs are excluded from reports.</string>
     <!-- Translators: Label for privacy policy in the onboarding. -->
+    <string name="sonora_privacy_notice">Sonora connects to YouTube and the services you use. Crash reporting and automatic updates are off.</string>
     <string name="onboarding_privacy_policy">Read our privacy policy</string>
     <!-- Translators: Imperative action label for notification downloads in the onboarding. -->
     <string name="onboarding_notification_downloads">Download progress</string>
@@ -3743,7 +3752,7 @@
     <!-- Translators: Label for user icon in the account menu. -->
     <string name="account_user_icon">User</string>
     <!-- Translators: Heading for menu in the account menu. %1$s is the app version. -->
-    <string name="account_menu_title" translatable="false">Metrolist (%1$s)</string>
+    <string name="account_menu_title" translatable="false">Sonora (%1$s)</string>
     <!-- Translators: Label for not signed in in the account menu. -->
     <!-- Translators: Progress or status message for logging out; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Confirmation prompt for logging out in the account menu and integration settings (Discord, Last.fm, and ListenBrainz). -->
@@ -4658,6 +4667,9 @@
     <!-- Translators: Imperative action label for show all top songs; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Label for radio in the artist screen. -->
     <string name="radio">Radio</string>
+    <string name="explore">Explore</string>
+    <string name="radio_choose_seed">Choose a song to start a radio station</string>
+    <string name="radio_seed_empty">Play or like a song to start a station here.</string>
     <!-- Translators: Label for more uppercase; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Imperative action label for show less uppercase; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Label for artist actions in the artist screen. -->

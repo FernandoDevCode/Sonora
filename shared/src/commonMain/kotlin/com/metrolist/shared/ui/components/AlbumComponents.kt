@@ -40,6 +40,8 @@ import com.metrolist.shared.ui.navigation.AlbumArtworkRole
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
 import com.metrolist.shared.ui.navigation.albumArtworkTransition
 import com.metrolist.shared.ui.navigation.navigationPageSource
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
+import com.metrolist.shared.ui.theme.sonoraTitle
 import org.jetbrains.compose.resources.pluralStringResource
 
 @Composable
@@ -68,13 +70,13 @@ fun AlbumHeader(
         Text(
             text = album.title,
             modifier = titleModifier,
-            style = MaterialTheme.typography.headlineMediumEmphasized,
+            style = sonoraTitle(MaterialTheme.typography.headlineMediumEmphasized),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = artistLinksText(album.artists, onArtistClick) ?: AnnotatedString(""),
-            style = MaterialTheme.typography.titleLarge,
+            style = if (LocalSonoraMobile.current) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.primary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

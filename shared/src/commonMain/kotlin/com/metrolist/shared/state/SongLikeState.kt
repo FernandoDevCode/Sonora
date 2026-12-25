@@ -461,11 +461,29 @@ object SongLikeState {
         // Imports follow the same library through first login, sign-out and verified account discovery.
         if (!signingOut && !returning && !guest) importOwner = Any()
         val songs = _likedSongsFlow.value
+        // Catalog identifies the recording, not who liked it. Intersect with current likes
+        // on logout so that unliked tracks stay removed and remote-only likes stay private.
+        val beforeLogin =
+            if (signingOut) {
+                runCatching { Json.decodeFromString<Set<String>>(settings.likedSongsBeforeLoginJson) }.getOrDefault(emptySet())
+            } else {
+                emptySet()
+            }
         val retained =
             when {
-                signingOut -> songs.filter { it.isLocal || it.libraryAddedAt != null || SongMetadataState.isInLibrary(it) }
-                returning || guest -> songs
-                else -> songs.filter(SongItem::isLocal)
+                signingOut -> {
+                    songs.filter {
+                        it.id in beforeLogin || it.isLocal || it.libraryAddedAt != null || SongMetadataState.isInLibrary(it)
+                    }
+                }
+
+                returning || guest -> {
+                    songs
+                }
+
+                else -> {
+                    songs.filter(SongItem::isLocal)
+                }
             }
         val votes =
             when {
@@ -499,6 +517,8 @@ object SongLikeState {
                 customOrdersCache = offlineOrder
                 customOrderUpdates = customOrderUpdates - previous - current
             }
+            settings.likedSongsBeforeLoginJson =
+                if (guest || returning) Json.encodeToString(retained.map(SongItem::id)) else "[]"
             settings.likedSongsOrderCustomized = customized
             settings.likedSongsOrderAccount = current
         }

@@ -198,7 +198,8 @@ class PlaylistImportManager(
             val coverUrl = items.filterIsInstance<PlaylistItem>().firstOrNull()?.thumbnail
             val songs = sections.playlistSongOccurrences()
             if (songs.isEmpty()) throw ImportException(ImportErrorKey.NoTracksToImport)
-            Result.success(Triple(title, songs.take(MAX_PLAYLIST_TRACKS), coverUrl))
+            if (songs.size > MAX_PLAYLIST_TRACKS) throw ImportException(ImportErrorKey.TooManyTracks)
+            Result.success(Triple(title, songs, coverUrl))
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -575,6 +576,7 @@ class PlaylistImportManager(
             PlaylistSongMap(
                 playlistId = playlist.id,
                 songId = song.id,
+                catalog = song.catalog,
                 position =
                     nextPosition ?: dao.nextPlaylistPosition(playlist.id),
             ),

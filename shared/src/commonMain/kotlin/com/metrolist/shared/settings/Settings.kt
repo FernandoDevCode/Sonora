@@ -16,6 +16,8 @@ import com.metrolist.shared.api.lyrics.AiProviderPreset
 import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.backup.AutoBackupFrequency
+import com.metrolist.shared.backup.LIKED_SONGS_SETTING_KEY
+import com.metrolist.shared.backup.validateLikedSongsBackup
 import com.metrolist.shared.constants.ActiveLyricsAboveArtworkKey
 import com.metrolist.shared.constants.ActiveLyricsTextPositionKey
 import com.metrolist.shared.constants.AiSlopBlocklistCacheKey
@@ -146,6 +148,7 @@ import com.metrolist.shared.constants.LibrarySortingByFilterKey
 import com.metrolist.shared.constants.LibraryViewsByFilterKey
 import com.metrolist.shared.constants.LikedSongSortDirectionKey
 import com.metrolist.shared.constants.LikedSongSortKey
+import com.metrolist.shared.constants.LikedSongsBeforeLoginKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
@@ -407,7 +410,7 @@ class Settings(
     var knownUploadIdsJson by preference(KnownUploadIdsJsonKey, "")
     var hasNewUploads by preference(HasNewUploadsKey, false)
 
-    var materialYouEnabled by preference(true)
+    var materialYouEnabled by preference(!useSonoraAppearanceDefaults())
     var dynamicTheme by preference(true)
     var themeMode by preference(ThemeMode.AUTO)
     var autoPureBlack by preference(AutoPureBlackKey, false)
@@ -433,15 +436,15 @@ class Settings(
     var showMiniPlayerPlaylistButton by preference(ShowMiniPlayerPlaylistButtonKey, true)
     var showMiniPlayerLikeButton by preference(ShowMiniPlayerLikeButtonKey, true)
     var showMiniPlayerSubscribeButton by preference(ShowMiniPlayerSubscribeButtonKey, false)
-    var showExpressiveMiniPlayerPreviousButton by preference(ShowExpressiveMiniPlayerPreviousButtonKey, true)
+    var showExpressiveMiniPlayerPreviousButton by preference(ShowExpressiveMiniPlayerPreviousButtonKey, !useSonoraAppearanceDefaults())
     var showExpressiveMiniPlayerPlayPauseButton by preference(ShowExpressiveMiniPlayerPlayPauseButtonKey, true)
-    var showExpressiveMiniPlayerNextButton by preference(ShowExpressiveMiniPlayerNextButtonKey, true)
+    var showExpressiveMiniPlayerNextButton by preference(ShowExpressiveMiniPlayerNextButtonKey, !useSonoraAppearanceDefaults())
     var showExpressiveMiniPlayerPlaylistButton by preference(ShowExpressiveMiniPlayerPlaylistButtonKey, false)
     var showExpressiveMiniPlayerSubscribeButton by preference(ShowExpressiveMiniPlayerSubscribeButtonKey, false)
-    var showExpressiveMiniPlayerLikeButton by preference(ShowExpressiveMiniPlayerLikeButtonKey, false)
+    var showExpressiveMiniPlayerLikeButton by preference(ShowExpressiveMiniPlayerLikeButtonKey, useSonoraAppearanceDefaults())
     var showExpressiveMiniPlayerProgress by preference(ShowExpressiveMiniPlayerProgressKey, false)
     var expressiveMiniPlayerArtworkPlayback by preference(ExpressiveMiniPlayerArtworkPlaybackKey, false)
-    var expressiveMiniPlayerCookieArtwork by preference(ExpressiveMiniPlayerCookieArtworkKey, true)
+    var expressiveMiniPlayerCookieArtwork by preference(ExpressiveMiniPlayerCookieArtworkKey, !useSonoraAppearanceDefaults())
     var expressiveMiniPlayerShapeMotion by preference(ExpressiveMiniPlayerShapeMotionKey, true)
 
     var miniplayerFocusMode by preference(false)
@@ -849,8 +852,8 @@ class Settings(
     var discordButton1Text by preference("Listen on YouTube Music")
     var discordButton1Url by preference("{song.url}")
     var discordButton2Enabled by preference(true)
-    var discordButton2Text by preference("Visit Metrolist")
-    var discordButton2Url by preference("https://github.com/MetrolistGroup/Metrolist")
+    var discordButton2Text by preference("Visit Sonora")
+    var discordButton2Url by preference("https://github.com/FernandoDevCode/Sonora")
     var discordUsername by preference("")
     var discordName by preference("")
     var discordAvatar by preference("")
@@ -1036,6 +1039,7 @@ class Settings(
     var likedSongsJson by preference("[]")
     var databaseLikesRecoveryVersion by preference(DatabaseLikesRecoveryVersionKey, 0)
     var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey, false)
+    var likedSongsBeforeLoginJson by preference(LikedSongsBeforeLoginKey, "[]")
     var likedSongsOrderAccount by preference(LikedSongsOrderAccountKey, "")
     var likedSongsCustomOrdersJson by preference(LikedSongsCustomOrdersJsonKey, "{}")
     var likedSongsRecencyJson by preference(LikedSongsRecencyJsonKey, "[]")
@@ -1436,6 +1440,10 @@ class Settings(
         require(backup.formatVersion in 1..PORTABLE_SETTINGS_VERSION) { "Unsupported backup settings version" }
         val entries = backup.entries
         require(entries.map(PortableSetting::key).distinct().size == entries.size) { "Backup contains duplicate settings" }
+        entries.firstOrNull { it.key == LIKED_SONGS_SETTING_KEY }?.let {
+            require(it.type == SettingType.STRING) { "Invalid saved songs type" }
+            validateLikedSongsBackup(it.value)
+        }
         entries.filter(::isSupported).forEach { entry ->
             if (entry.key == ArtistNameAliasesJsonKey) ArtistNameAliases.deserialize(entry.value)
             require(entry.isValidValue()) { "Invalid backup setting value for ${entry.key}" }
@@ -1680,9 +1688,8 @@ class Settings(
                 )
         private val backupExcludedKeys = nonPortableKeys - backupCredentialKeys
         private const val PORTABLE_SETTINGS_VERSION = 1
-        const val DEFAULT_LISTEN_TOGETHER_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
-        const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =
-            "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
+        const val DEFAULT_LISTEN_TOGETHER_SERVER_URL = ""
+        const val DEFAULT_FARADAY_PLAYER_CONFIG_URL = ""
 
         private val defaultShared by lazy { Settings(defaultMultiplatformSettings()) }
         private var sharedOverride: Settings? = null

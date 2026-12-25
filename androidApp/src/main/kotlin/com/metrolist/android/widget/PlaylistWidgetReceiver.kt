@@ -10,6 +10,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.os.Bundle
 import com.metrolist.android.App
+import com.metrolist.android.BuildConfig
 import com.metrolist.android.utils.launchAsync
 import com.metrolist.shared.widget.WidgetPlaylistTargetType
 import kotlinx.coroutines.Dispatchers
@@ -74,8 +75,8 @@ class PlaylistWidgetReceiver :
         )
 
     companion object {
-        const val ACTION_PLAY_TARGET = "com.metrolist.music.widget.playlists.PLAY_TARGET"
-        const val ACTION_UPDATE_WIDGET = "com.metrolist.music.widget.playlists.UPDATE_WIDGET"
+        const val ACTION_PLAY_TARGET = "${BuildConfig.APPLICATION_ID}.widget.playlists.PLAY_TARGET"
+        const val ACTION_UPDATE_WIDGET = "${BuildConfig.APPLICATION_ID}.widget.playlists.UPDATE_WIDGET"
 
         const val EXTRA_TARGET_TYPE = "playlist_widget_target_type"
         const val EXTRA_TARGET_ID = "playlist_widget_target_id"

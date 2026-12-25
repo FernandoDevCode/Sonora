@@ -7,6 +7,7 @@
 
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -93,6 +94,7 @@ import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.navigation.widthBreakpoint
 import com.metrolist.shared.ui.playback.LocalPlaybackController
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.viewmodels.SearchViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -260,6 +262,33 @@ fun SearchScreen(
     }
 }
 
+// StateFlow can echo an earlier keystroke after the IME has already edited the field again.
+internal class SearchQuerySync(
+    initial: String,
+) {
+    private var lastText = initial
+    private val pending = mutableListOf<String>()
+
+    fun edited(text: String): Boolean {
+        if (text == lastText) return false
+        lastText = text
+        pending.add(text)
+        if (pending.size > 32) pending.removeAt(0)
+        return true
+    }
+
+    fun receive(query: String): Boolean {
+        val index = pending.lastIndexOf(query)
+        if (index >= 0) {
+            pending.subList(0, index + 1).clear()
+            return false
+        }
+        pending.clear()
+        lastText = query
+        return true
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchBar(
@@ -283,7 +312,8 @@ fun SearchBar(
     val isTv = LocalIsTv.current
     val textFieldState = rememberTextFieldState(initialText = query)
     val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
-    val currentQuery by rememberUpdatedState(query)
+    val sync = remember(textFieldState) { SearchQuerySync(query) }
+    val notifyQueryChange by rememberUpdatedState(onQueryChange)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var isFocused by remember { mutableStateOf(false) }
@@ -295,14 +325,14 @@ fun SearchBar(
     }
 
     LaunchedEffect(query) {
-        if (textFieldState.text.toString() != query) {
+        if (sync.receive(query) && textFieldState.text.toString() != query) {
             textFieldState.setTextAndPlaceCursorAtEnd(query)
         }
     }
 
     LaunchedEffect(textFieldState) {
         snapshotFlow { textFieldState.text.toString() }.collect { text ->
-            if (text != currentQuery) onQueryChange(text)
+            if (sync.edited(text)) notifyQueryChange(text)
         }
     }
 
@@ -317,10 +347,24 @@ fun SearchBar(
         if (!isWide && !isTv) {
             val searchBarColors =
                 SearchBarDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    containerColor =
+                        if (LocalSonoraMobile.current) {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
                 )
             Surface(
-                shape = SearchBarDefaults.inputFieldShape,
+                shape = if (LocalSonoraMobile.current) RoundedCornerShape(16.dp) else SearchBarDefaults.inputFieldShape,
+                border =
+                    if (LocalSonoraMobile.current) {
+                        BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        )
+                    } else {
+                        null
+                    },
                 content = {
                     SearchBarDefaults.InputField(
                         textFieldState = textFieldState,

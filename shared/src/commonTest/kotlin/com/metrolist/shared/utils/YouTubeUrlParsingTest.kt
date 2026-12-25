@@ -14,6 +14,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class YouTubeUrlParsingTest {
+    @Test
+    fun sonoraLinksPreserveTheExactVideoTimestampAndRoom() {
+        val url = "sonora://watch?v=R93xV3v718s&t=143"
+        assertEquals("R93xV3v718s", assertIs<YouTubeUrlParser.ParsedUrl.Video>(parseYouTubeUrl(url)).id)
+        assertEquals(143_000L, parseYouTubeStartPositionMs(url))
+        assertEquals("ROOM1234", extractListenTogetherRoomCode("sonora://listen-together/room1234"))
+    }
+
     private var previousSettings: Settings? = null
 
     @BeforeTest

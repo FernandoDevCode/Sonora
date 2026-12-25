@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,14 +84,19 @@ import com.metrolist.android.utils.launchSafely
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.amazonmusicimport.AmazonMusicImportManager
 import com.metrolist.shared.backup.AutoBackupFrequency
+import com.metrolist.shared.backup.ForeignImportPreview
+import com.metrolist.shared.backup.UnsupportedForeignLibraryException
 import com.metrolist.shared.backup.defaultBackupFilename
 import com.metrolist.shared.backup.foreignImportMessage
-import com.metrolist.shared.backup.importForeignBackup
+import com.metrolist.shared.backup.importForeignLibrary
+import com.metrolist.shared.backup.previewForeignImport
+import com.metrolist.shared.backup.readForeignBackup
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.deezerimport.DeezerImportManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_backup
+import com.metrolist.shared.generated.resources.action_import
 import com.metrolist.shared.generated.resources.action_restore
 import com.metrolist.shared.generated.resources.automatic_backup
 import com.metrolist.shared.generated.resources.automatic_backup_daily
@@ -115,7 +121,9 @@ import com.metrolist.shared.generated.resources.backup_share_desc
 import com.metrolist.shared.generated.resources.backup_share_title
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.foreign_import_desc
+import com.metrolist.shared.generated.resources.foreign_import_error_generic
 import com.metrolist.shared.generated.resources.foreign_import_title
+import com.metrolist.shared.generated.resources.foreign_import_unsupported
 import com.metrolist.shared.generated.resources.import_action_start
 import com.metrolist.shared.generated.resources.import_apple_music_account_playlists
 import com.metrolist.shared.generated.resources.import_choose_single_playlist
@@ -174,7 +182,6 @@ import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.playlist_imports_title
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.restore_backup
-import com.metrolist.shared.generated.resources.restore_confirm_message
 import com.metrolist.shared.generated.resources.restore_confirm_title
 import com.metrolist.shared.generated.resources.restore_database_incompatible
 import com.metrolist.shared.generated.resources.restore_error_unknown
@@ -190,6 +197,10 @@ import com.metrolist.shared.generated.resources.restore_stage_restarting_app
 import com.metrolist.shared.generated.resources.restore_stage_stopping_app
 import com.metrolist.shared.generated.resources.restore_stage_validating_database
 import com.metrolist.shared.generated.resources.restore_stage_verifying_database
+import com.metrolist.shared.generated.resources.sonora_backup_scope
+import com.metrolist.shared.generated.resources.sonora_foreign_preview
+import com.metrolist.shared.generated.resources.sonora_playlist_report
+import com.metrolist.shared.generated.resources.sonora_restore_warning
 import com.metrolist.shared.generated.resources.spotify_import_skipped_playlists
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.youtube_music
@@ -216,6 +227,7 @@ import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -223,6 +235,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -313,6 +326,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
 
     var isBusy by remember { mutableStateOf(false) }
     val activeImport by PlaylistImportStatusManager.activeImport.collectAsState()
+    val playlistReport by PlaylistImportStatusManager.report.collectAsState()
     val controlsEnabled = !isBusy && activeImport?.isRunning != true
 
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
@@ -506,29 +520,92 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             }
         }
 
+    var preview by remember { mutableStateOf<ForeignImportPreview?>(null) }
+    var report by rememberSaveable { mutableStateOf<String?>(null) }
     val foreignImportLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenDocument(),
-        ) { uri ->
-            if (uri != null) {
-                isBusy = true
-                applicationScope.launch {
-                    val result =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            isBusy = true
+            scope.launch {
+                try {
+                    preview =
                         withContext(Dispatchers.IO) {
-                            runCatching {
+                            val library =
                                 context.contentResolver.openInputStream(uri)?.use { input ->
-                                    database.importForeignBackup(input, File(context.cacheDir, "foreign-import"), AndroidSQLiteDriver())
+                                    readForeignBackup(input, File(context.cacheDir, "foreign-import"), AndroidSQLiteDriver())
                                 } ?: error("Could not open backup")
-                            }
+                            database.previewForeignImport(library)
                         }
-                    val message = result.foreignImportMessage()
-                    withContext(Dispatchers.Main) {
-                        isBusy = false
-                        Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
-                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: UnsupportedForeignLibraryException) {
+                    report = getString(Res.string.foreign_import_unsupported)
+                } catch (_: Exception) {
+                    report = getString(Res.string.foreign_import_error_generic)
+                } finally {
+                    isBusy = false
                 }
             }
         }
+
+    PopupContent(preview) { plan ->
+        AlertDialog(
+            onDismissRequest = { preview = null },
+            title = { Text(stringResource(Res.string.foreign_import_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        Res.string.sonora_foreign_preview,
+                        plan.eligible,
+                        plan.existing,
+                        plan.skipped,
+                        plan.library.playlists.size,
+                        plan.library.plays.size,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = controlsEnabled && preview != null,
+                    onClick = {
+                        if (preview == null || isBusy) return@TextButton
+                        preview = null
+                        isBusy = true
+                        applicationScope.launch(Dispatchers.Main.immediate) {
+                            try {
+                                val result =
+                                    withContext(Dispatchers.IO) {
+                                        runCatching { database.importForeignLibrary(plan.library) }
+                                    }
+                                val message = result.foreignImportMessage()
+                                if (scope.isActive) {
+                                    report = message
+                                } else {
+                                    Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
+                                }
+                            } finally {
+                                isBusy = false
+                            }
+                        }
+                    },
+                ) { Text(stringResource(Res.string.action_import)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { preview = null }) { Text(androidStringResource(android.R.string.cancel)) }
+            },
+        )
+    }
+
+    PopupContent(report) { message ->
+        AlertDialog(
+            onDismissRequest = { report = null },
+            title = { Text(stringResource(Res.string.foreign_import_title)) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { report = null }) { Text(androidStringResource(android.R.string.ok)) }
+            },
+        )
+    }
 
     val playlistFileTypes =
         arrayOf(
@@ -842,7 +919,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { restoreUri = null },
             title = { Text(stringResource(Res.string.restore_confirm_title)) },
-            text = { Text(stringResource(Res.string.restore_confirm_message)) },
+            text = { Text(stringResource(Res.string.sonora_restore_warning)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -916,7 +993,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { automaticBackupToRestore = null },
             title = { Text(stringResource(Res.string.restore_confirm_title)) },
-            text = { Text(stringResource(Res.string.restore_confirm_message)) },
+            text = { Text(stringResource(Res.string.sonora_restore_warning)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1881,6 +1958,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         if (isBusy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
         SettingsSubScreenGroup(
             title = stringResource(Res.string.backup_restore_title),
+            description = stringResource(Res.string.sonora_backup_scope),
             items =
                 listOfNotNull(
                     SettingsSubScreenItem(
@@ -1975,6 +2053,17 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
 
         SettingsSubScreenGroup(
             title = stringResource(Res.string.playlist_imports_title),
+            description =
+                playlistReport?.let {
+                    stringResource(
+                        Res.string.sonora_playlist_report,
+                        it.requested,
+                        it.matched,
+                        it.added,
+                        it.requested - it.matched,
+                        it.matched - it.added,
+                    )
+                },
             items =
                 listOf(
                     SettingsSubScreenItem(

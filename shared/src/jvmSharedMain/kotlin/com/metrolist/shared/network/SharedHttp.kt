@@ -16,6 +16,7 @@ import okhttp3.Authenticator
 import okhttp3.Call
 import okhttp3.ConnectionPool
 import okhttp3.EventListener
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -28,10 +29,33 @@ actual val sharedHttpTransportHandlesFailures = true
 
 actual fun Throwable.isHttpTransportException(): Boolean = this is IOException
 
+private fun HttpUrl.checkSonoraDestination() {
+    if (isSonoraDestinationBlocked(host, encodedPath)) throw IOException("Destination disabled in Sonora")
+}
+
 val sharedOkHttpClient: OkHttpClient by lazy {
     OkHttpClient
         .Builder()
-        .connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
+        .addInterceptor { chain ->
+            chain.request().url.checkSonoraDestination()
+            chain.proceed(chain.request())
+        }.addNetworkInterceptor { chain ->
+            // Reject a redirect before OkHttp opens a connection to its target.
+            val response = chain.proceed(chain.request())
+            if (response.isRedirect) {
+                try {
+                    response.header("Location")?.let {
+                        response.request.url
+                            .resolve(it)
+                            ?.checkSonoraDestination()
+                    }
+                } catch (blocked: IOException) {
+                    response.close()
+                    throw blocked
+                }
+            }
+            response
+        }.connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
         .apply {
             platformTrustManager()?.let { trustManager ->
                 val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trustManager), null) }
@@ -79,6 +103,7 @@ val sharedHttpEngine: HttpClientEngine by lazy {
 
 actual fun createHttpClient(): HttpClient =
     HttpClient(sharedHttpEngine) {
+        install(SonoraNetworkPolicy)
         install(HttpFailureLog) { transportHandledByEngine = true }
         install(ExtractionHttpCooldown)
         install(ContentNegotiation) {

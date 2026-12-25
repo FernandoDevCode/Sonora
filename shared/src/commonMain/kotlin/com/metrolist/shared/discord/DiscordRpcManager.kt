@@ -53,7 +53,7 @@ data class DiscordErrorInfo(
 
 object DiscordRpcManager {
     private const val TAG = "DiscordSvc"
-    private const val DISCORD_APP_ID = "1447278780795064401"
+    private const val DISCORD_APP_ID = DiscordDefaults.APPLICATION_ID
 
     @Volatile private var initialized: Boolean = false
 
@@ -157,7 +157,7 @@ object DiscordRpcManager {
         httpClient: HttpClient,
         dispatcher: CoroutineDispatcher,
     ) {
-        if (initialized && scope.isActive) return
+        if (!DiscordDefaults.available || (initialized && scope.isActive)) return
         scope = CoroutineScope(SupervisorJob() + dispatcher)
 
         this.httpClient = httpClient

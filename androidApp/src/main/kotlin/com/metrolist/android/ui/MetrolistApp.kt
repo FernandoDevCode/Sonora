@@ -136,6 +136,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -211,6 +212,7 @@ import com.metrolist.android.ui.screens.RecognitionHistoryScreen
 import com.metrolist.android.ui.screens.RecognitionScreen
 import com.metrolist.android.ui.screens.SearchScreen
 import com.metrolist.android.ui.screens.SettingsScreen
+import com.metrolist.android.ui.screens.SonoraRadioScreen
 import com.metrolist.android.ui.screens.settings.AndroidAboutScreen
 import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
 import com.metrolist.android.ui.screens.settings.AndroidWrappedScreen
@@ -254,6 +256,7 @@ import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
+import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.continue_playback_message
@@ -261,6 +264,7 @@ import com.metrolist.shared.generated.resources.continue_playback_title
 import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.generated.resources.downloads
 import com.metrolist.shared.generated.resources.error
+import com.metrolist.shared.generated.resources.explore
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.lastfm_session_expired_description
@@ -324,7 +328,7 @@ import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.UnavailableSongSnackbar
 import com.metrolist.shared.ui.components.lyrics.LyricsTranslationSnackbar
 import com.metrolist.shared.ui.components.rememberBottomSheetState
-import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayerHeight
+import com.metrolist.shared.ui.design.expressive.components.SonoraMiniPlayerHeight
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -365,6 +369,7 @@ import com.metrolist.shared.ui.screens.SupportPrompt
 import com.metrolist.shared.ui.screens.pageKey
 import com.metrolist.shared.ui.screens.toHomeSection
 import com.metrolist.shared.ui.settings.SettingsPageId
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
 import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
@@ -489,7 +494,8 @@ fun MetrolistApp(
             onRejectPairing = AndroidDeviceConnect.manager::rejectPairing,
         )
         val initialStartRoute = remember { resolveAndPersistStartupScreen() }
-        val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg) }
+        val topLevelRoutes =
+            remember { setOf(Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg, sonoraExplore, Screen.Radio, Screen.Liked) }
         val navigationState =
             key(navigationSaveKey) {
                 rememberNavigationState(
@@ -589,7 +595,7 @@ fun MetrolistApp(
         var updatePrompt by remember { mutableStateOf<GitHubRelease?>(null) }
         var installedReleaseNotes by remember { mutableStateOf<GitHubRelease?>(null) }
         val updateScope = rememberCoroutineScope()
-        val appUpdateState by AppUpdateManager.state.collectAsState()
+        val appUpdateState = if (BuildConfig.UPDATER_ENABLED) AppUpdateManager.state.collectAsState().value else AppUpdateState.Idle
         val hasPendingUpdate =
             when (val state = appUpdateState) {
                 is AppUpdateState.Available,
@@ -604,6 +610,14 @@ fun MetrolistApp(
 
         LaunchedEffect(Unit) {
             if (!App.claimStartupUpdateCheck()) return@LaunchedEffect
+            if (!BuildConfig.UPDATER_ENABLED) {
+                if (Settings.shared.lastRunAppVersion !=
+                    BuildConfig.VERSION_NAME
+                ) {
+                    Settings.shared.lastRunAppVersion = BuildConfig.VERSION_NAME
+                }
+                return@LaunchedEffect
+            }
             val previousVersion = Settings.shared.lastRunAppVersion
             val wasUpdated = previousVersion.isNotBlank() && previousVersion != BuildConfig.VERSION_NAME
             val available =
@@ -648,6 +662,7 @@ fun MetrolistApp(
         }
 
         LaunchedEffect(Unit) {
+            if (!BuildConfig.UPDATER_ENABLED) return@LaunchedEffect
             // Recreating the activity cancels a pending automatic install; resume it instead of waiting for the next check.
             val pending =
                 when (val state = AppUpdateManager.state.value) {
@@ -891,7 +906,7 @@ fun MetrolistApp(
         val isModernMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.MODERN && !useDesktopMiniPlayer
         val miniPlayerBottomSpacing =
             when {
-                isExpressiveMiniPlayer -> ModernMiniPlayerBottomSpacing
+                isExpressiveMiniPlayer -> 10.dp
                 isModernMiniPlayer -> ModernMiniPlayerBottomSpacing
                 else -> 0.dp
             }
@@ -907,7 +922,7 @@ fun MetrolistApp(
             if (useDesktopMiniPlayer) {
                 DesktopMiniPlayerHeight
             } else if (isExpressiveMiniPlayer) {
-                ExpressiveMiniPlayerHeight
+                SonoraMiniPlayerHeight
             } else if (isModernMiniPlayer) {
                 modernMiniPlayerHeight(LocalDensity.current)
             } else {
@@ -984,6 +999,7 @@ fun MetrolistApp(
             LocalListenTogetherManager provides listenTogetherManager,
             LocalIsTv provides isAndroidTv,
             LocalUseDesktopUi provides useDesktopUi,
+            LocalSonoraMobile provides (!useDesktopUi && !usesDirectionalNavigation),
             LocalContextMenuAnchor provides menuAnchor,
             LocalMouseScrollFactors provides rememberMouseScrollFactors(),
             LocalPlaylistAdder provides addToPlaylist,
@@ -1027,6 +1043,7 @@ fun MetrolistApp(
                             onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                             onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                            onNavigateToBackup = { navigator.navigate(Screen.SettingsPage(SettingsPageId.BACKUP_RESTORE)) },
                             onLogout = {
                                 coroutineScope.launch {
                                     authManager.clearAllCredentials()
@@ -1501,6 +1518,9 @@ fun MetrolistApp(
                                             ) {
                                                 val topBarTitle: @Composable () -> Unit = {
                                                     AppTitleWithUpdateWarning(
+                                                        homeBrand =
+                                                            displayedTopBarRoute == Screen.Home && !useDesktopUi &&
+                                                                !usesDirectionalNavigation,
                                                         title =
                                                             when (displayedTopBarRoute) {
                                                                 Screen.Home -> {
@@ -1912,6 +1932,7 @@ fun MetrolistApp(
                                 if (shouldRenderMiniPlayer) {
                                     MiniPlayer(
                                         useDesktopLayout = useDesktopMiniPlayer,
+                                        artworkAccent = playbackViewModel.seedColor.collectAsState().value,
                                         isVisible = !immersiveContent.value && !playerBottomSheetState.isDismissed,
                                         onExpand = {
                                             focusManager.clearFocus(force = true)
@@ -2223,15 +2244,21 @@ private fun TopBarProfileAvatar(
 
 @Composable
 private fun AppTitleWithUpdateWarning(
+    homeBrand: Boolean,
     title: String,
     showWarning: Boolean,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = title,
+            text = if (homeBrand) stringResource(Res.string.app_name).uppercase() else title,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleLargeEmphasized,
+            style =
+                if (homeBrand) {
+                    MaterialTheme.typography.bodyLarge.copy(fontSize = 21.sp, letterSpacing = 3.2.sp)
+                } else {
+                    MaterialTheme.typography.titleLargeEmphasized
+                },
         )
         if (showWarning) {
             Text(
@@ -2409,6 +2436,7 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
         }
 
         MainActivity.ACTION_UPDATES -> {
+            if (!BuildConfig.UPDATER_ENABLED) return null
             IncomingDestination.Updates(
                 installError = getStringExtra(MainActivity.EXTRA_UPDATE_INSTALL_ERROR),
                 attemptToken = getStringExtra(MainActivity.EXTRA_UPDATE_INSTALL_ATTEMPT),
@@ -2530,7 +2558,7 @@ fun resolveAndPersistStartupScreen(): Screen {
 
 fun NavKey.isVisibleNavigationScreen(): Boolean =
     when (this) {
-        Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg -> true
+        Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg, sonoraExplore, Screen.Radio, Screen.Liked -> true
         else -> false
     }
 
@@ -2555,6 +2583,7 @@ fun getEntryProvider(
     entryProvider<NavKey> {
         entry<Screen.Home>(metadata = navTabMetadata) {
             HomeScreen(
+                onSearchInApp = onSearchInApp,
                 floatingActionsBottomInset = floatingActionsBottomInset,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
@@ -2605,7 +2634,7 @@ fun getEntryProvider(
             BrowseScreen(
                 browseId = browse.browseId,
                 params = browse.params,
-                title = browse.title,
+                title = if (browse == sonoraExplore) stringResource(Res.string.explore) else browse.title,
                 startVideo = browse.startVideo,
                 artistId = browse.artistId,
                 onBackClick = { navigator.goBack() },
@@ -2789,6 +2818,20 @@ fun getEntryProvider(
                 podcastId = podcast.id,
                 onNavigateBack = { navigator.goBack() },
                 onChannelClick = { navigator.navigate(Screen.Artist(it)) },
+            )
+        }
+
+        entry<Screen.Radio>(metadata = navTabMetadata) {
+            SonoraRadioScreen(onSearch = { navigator.navigate(Screen.Search) })
+        }
+
+        entry<Screen.Liked>(metadata = navTabMetadata) {
+            AutoPlaylistScreen(
+                type = "liked",
+                onBackClick = { navigator.goBack() },
+                onArtistClick = { navigator.navigate(Screen.Artist(it)) },
+                onAlbumClick = { navigator.navigate(Screen.Album(it)) },
+                onOpenDownloadQueue = { navigator.navigate(Screen.Downloads) },
             )
         }
 

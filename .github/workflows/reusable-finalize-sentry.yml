@@ -12,6 +12,7 @@ on:
 
 jobs:
   finalize-sentry:
+    if: ${{ false }}
     name: Finalize Sentry releases
     runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 5

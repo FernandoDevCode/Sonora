@@ -4,7 +4,6 @@ import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.listen_together_location_custom
-import com.metrolist.shared.generated.resources.listen_together_location_poland
 import com.metrolist.shared.listentogether.network.ApproveJoinPayload
 import com.metrolist.shared.listentogether.network.ApproveSuggestionPayload
 import com.metrolist.shared.listentogether.network.BufferCompletePayload
@@ -161,7 +160,7 @@ class ListenTogetherManager(
     )
 
     private companion object {
-        const val DEFAULT_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
+        const val DEFAULT_SERVER_URL = Settings.DEFAULT_LISTEN_TOGETHER_SERVER_URL
         const val MAX_RECONNECT_ATTEMPTS = 15
         const val MAX_LOG_ENTRIES = 500
         const val OUTGOING_CAPACITY = 64
@@ -456,6 +455,7 @@ class ListenTogetherManager(
     }
 
     fun connect() {
+        if (!isAllowedListenTogetherServerUrl(_serverUrl.value)) return
         if (!Settings.shared.listenTogetherEnabled || !playbackParticipationAllowed || closed || connectJob?.isActive == true ||
             socket != null || (!hasPendingRoomRequest && !hasPersistedSession && !_isInRoom.value)
         ) {
@@ -561,6 +561,7 @@ class ListenTogetherManager(
         val requestGeneration =
             synchronized(participationLock) {
                 if (!Settings.shared.listenTogetherEnabled) return false
+                if (!isAllowedListenTogetherServerUrl(_serverUrl.value)) return false
                 if (!playbackParticipationAllowed || hasActiveOrPendingRoom || username.isBlank() || closed) return false
                 if (overrideUsername != null) setUsername(username)
                 pendingAction = PendingAction.Create
@@ -581,6 +582,7 @@ class ListenTogetherManager(
         val requestGeneration =
             synchronized(participationLock) {
                 if (!Settings.shared.listenTogetherEnabled) return false
+                if (!isAllowedListenTogetherServerUrl(_serverUrl.value)) return false
                 if (!playbackParticipationAllowed || hasActiveOrPendingRoom || username.isBlank() || closed) return false
                 val code = sanitizeRoomCode(roomCode)
                 if (code.isBlank()) return false
@@ -832,7 +834,7 @@ class ListenTogetherManager(
 
     fun setServerUrl(value: String) {
         val normalized = value.trim().ifBlank { DEFAULT_SERVER_URL }
-        if (!isAllowedListenTogetherServerUrl(normalized)) return
+        if (normalized.isNotEmpty() && !isAllowedListenTogetherServerUrl(normalized)) return
         synchronized(participationLock) {
             if (closed || normalized == _serverUrl.value) return
             val session = socket
@@ -921,7 +923,7 @@ class ListenTogetherManager(
         Settings.shared.listenTogetherBlockedUsers = persistSet(_blockedUsernames.value)
     }
 
-    fun roomLink(useParty: Boolean = false): String? = _roomState.value?.roomCode?.let { ShareUrls.party(it, useParty) }
+    fun roomLink(): String? = _roomState.value?.roomCode?.let { ShareUrls.party(it) }
 
     fun clearLogs() {
         _logs.value = emptyList()
@@ -2842,14 +2844,12 @@ class ListenTogetherManager(
 
     private fun buildServers(): List<ListenTogetherServer> {
         val metadata = customServerMetadata()
-        return listOf(ListenTogetherServer("The Meowery", DEFAULT_SERVER_URL, Res.string.listen_together_location_poland, "Nyx")) +
-            parseSet(Settings.shared.listenTogetherCustomServers)
-                .filter(::isAllowedListenTogetherServerUrl)
-                .filterNot { it == DEFAULT_SERVER_URL }
-                .map { url ->
-                    val entry = metadata[url]
-                    ListenTogetherServer(entry?.name, url, Res.string.listen_together_location_custom, entry?.operator, isCustom = true)
-                }
+        return parseSet(Settings.shared.listenTogetherCustomServers)
+            .filter(::isAllowedListenTogetherServerUrl)
+            .map { url ->
+                val entry = metadata[url]
+                ListenTogetherServer(entry?.name, url, Res.string.listen_together_location_custom, entry?.operator, isCustom = true)
+            }
     }
 
     private fun sanitizeRoomCode(value: String): String = value.filter { it.isLetterOrDigit() }.take(8).uppercase()

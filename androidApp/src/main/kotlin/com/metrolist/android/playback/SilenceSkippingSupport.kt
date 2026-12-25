@@ -76,6 +76,18 @@ internal class SilenceSkippingSupport(
 
     val renderersFactory =
         object : DefaultRenderersFactory(context) {
+            init {
+                setMediaCodecSelector { mimeType, secure, tunneling ->
+                    val codecs = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
+                    // Goldfish VP9 can initialize successfully and then fail on the first frame (Media3 4003).
+                    if (codecs.firstOrNull()?.name == "c2.goldfish.vp9.decoder" && codecs.any { it.name == "c2.android.vp9.decoder" }) {
+                        codecs.sortedBy { it.name != "c2.android.vp9.decoder" }
+                    } else {
+                        codecs
+                    }
+                }
+            }
+
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,

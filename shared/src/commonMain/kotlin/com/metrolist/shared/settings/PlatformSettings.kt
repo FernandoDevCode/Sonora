@@ -76,3 +76,5 @@ internal fun MultiplatformSettings.removeExisting(vararg keys: String) {
     val existing = keys.filterTo(mutableSetOf(), ::hasKey)
     if (existing.isNotEmpty()) applyBatch(emptyList(), existing)
 }
+
+internal expect fun useSonoraAppearanceDefaults(): Boolean

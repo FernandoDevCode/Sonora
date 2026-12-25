@@ -9,6 +9,7 @@ import android.os.IBinder
 import androidx.annotation.RequiresApi
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.metrolist.android.BuildConfig
 import com.metrolist.android.R
 import com.metrolist.shared.playlistimport.CsvColumnMapping
 import com.metrolist.shared.playlistimport.ImportProgressState
@@ -370,8 +371,8 @@ object AndroidPlaylistImportTransfer {
         val completed: ImportProgressState.Completed?,
     )
 
-    const val ACTION_START = "com.metrolist.android.playlistimport.START"
-    const val ACTION_CANCEL = "com.metrolist.android.playlistimport.CANCEL"
+    const val ACTION_START = "${BuildConfig.APPLICATION_ID}.playlistimport.START"
+    const val ACTION_CANCEL = "${BuildConfig.APPLICATION_ID}.playlistimport.CANCEL"
     const val EXTRA_REQUEST_ID = "request_id"
 }
 

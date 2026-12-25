@@ -88,6 +88,26 @@ private fun SongItem.toMediaItem(
                 .build(),
         ).build()
 
+internal fun mediaSessionRatingSong(
+    mediaId: String,
+    entries: List<MusicQueueEntry>,
+    current: SongItem?,
+): SongItem? {
+    // A removed occurrence must not redirect a delayed rating to another catalog.
+    AutomotiveMediaIds.queueSong(mediaId)?.let { queued ->
+        return entries.firstOrNull { it.key == queued.entryKey && it.song.id == queued.songId }?.song
+    }
+    val id = AutomotiveMediaIds.songId(mediaId) ?: mediaId.takeUnless { it.startsWith("auto:") } ?: return null
+    if (current?.id == id) return current
+    var match: SongItem? = null
+    for (entry in entries) {
+        if (entry.song.id != id) continue
+        if (match != null && match.catalog != entry.song.catalog) return null
+        if (match == null) match = entry.song
+    }
+    return match
+}
+
 internal fun setMediaSessionRating(
     song: SongItem?,
     rating: Rating,

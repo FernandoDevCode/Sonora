@@ -128,6 +128,7 @@ import com.metrolist.shared.ui.navigation.AlbumArtworkSource
 import com.metrolist.shared.ui.navigation.navigationPageSource
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.rememberAlbumArtworkSource
+import com.metrolist.shared.ui.theme.LocalSonoraMobile
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.utils.artistArtworkShape
@@ -869,7 +870,13 @@ fun YTListItem(
         val shape =
             animatedCurrentSongArtworkShape(
                 currentSong,
-                if (item is ArtistItem) artistArtworkShape(item.id) else gridCellShape(),
+                if (item is ArtistItem) {
+                    artistArtworkShape(item.id)
+                } else if (LocalSonoraMobile.current) {
+                    RoundedCornerShape(6.dp)
+                } else {
+                    gridCellShape()
+                },
             )
         val artworkRotation by rememberCurrentSongArtworkRotation(currentSong, isPlaying)
         val hasRotation = currentSong || artworkRotation != 0f
@@ -878,7 +885,7 @@ fun YTListItem(
             modifier =
                 Modifier
                     .then(pageArtwork?.modifier(12.dp, includePageSource = false) ?: Modifier)
-                    .squareArtworkSlot(48.dp, if (currentSong) 1f else item.thumbnailAspectRatio)
+                    .squareArtworkSlot(if (LocalSonoraMobile.current) 58.dp else 48.dp, if (currentSong) 1f else item.thumbnailAspectRatio)
                     .then(if (hasRotation) Modifier.graphicsLayer { rotationZ = artworkRotation } else Modifier)
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.secondaryContainer),
@@ -912,7 +919,7 @@ fun YTListItem(
             ListItemTitle(
                 text = displayedSong?.title ?: item.displayTitle,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
+                fontWeight = if (LocalSonoraMobile.current) FontWeight.SemiBold else FontWeight.Medium,
                 color = contentColor,
                 maxLines = if (item is SongItem && !item.isPodcast && Settings.shared.multilineSongTitles) 3 else 1,
             )
@@ -1162,8 +1169,8 @@ fun GridCard(
                 cover = cover,
                 localArtwork = localArtwork,
                 iconSize = 56.dp,
-                cornerRadius = 12.dp,
-                shape = artistId?.let { artistArtworkShape(it) } ?: RoundedCornerShape(12.dp),
+                cornerRadius = if (LocalSonoraMobile.current) 8.dp else 12.dp,
+                shape = artistId?.let { artistArtworkShape(it) } ?: RoundedCornerShape(if (LocalSonoraMobile.current) 8.dp else 12.dp),
                 iconModifier = iconModifier,
                 overlay = artworkOverlay,
                 isPlaylistArtwork = isPlaylistArtwork,
@@ -1216,18 +1223,28 @@ fun ListCard(
     subtitleBadge: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().height(48.dp),
+        if (LocalSonoraMobile.current) Modifier.fillMaxWidth().heightIn(min = 58.dp) else Modifier.fillMaxWidth().height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(
             thumbnail,
             icon,
-            modifier = Modifier.squareArtworkSlot(48.dp, artworkAspectRatio).then(artworkModifier),
+            modifier =
+                Modifier
+                    .squareArtworkSlot(
+                        if (LocalSonoraMobile.current) 58.dp else 48.dp,
+                        artworkAspectRatio,
+                    ).then(artworkModifier),
             iconSize = 24.dp,
             cover = cover,
             localArtwork = localArtwork,
-            cornerRadius = ThumbnailCornerRadius,
-            shape = artistId?.let { artistArtworkShape(it) } ?: gridCellShape(),
+            cornerRadius = if (LocalSonoraMobile.current) 6.dp else ThumbnailCornerRadius,
+            shape =
+                artistId?.let {
+                    artistArtworkShape(
+                        it,
+                    )
+                } ?: if (LocalSonoraMobile.current) RoundedCornerShape(6.dp) else gridCellShape(),
             iconModifier = iconModifier,
             overlay = artworkOverlay,
             isPlaylistArtwork = isPlaylistArtwork,
@@ -1238,7 +1255,15 @@ fun ListCard(
         Column(Modifier.weight(1f)) {
             Text(
                 title,
-                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 17.sp),
+                style =
+                    if (LocalSonoraMobile.current) {
+                        MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                        )
+                    } else {
+                        MaterialTheme.typography.bodyMedium.copy(lineHeight = 17.sp)
+                    },
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1264,7 +1289,14 @@ private fun CardSubtitle(
 ) {
     Text(
         subtitle,
-        style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
+        style =
+            if (LocalSonoraMobile.current) {
+                MaterialTheme.typography.bodySmall
+            } else {
+                MaterialTheme.typography.labelSmall.copy(
+                    lineHeight = 12.sp,
+                )
+            },
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

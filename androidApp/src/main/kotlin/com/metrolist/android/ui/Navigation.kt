@@ -35,11 +35,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.explore
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
+import com.metrolist.shared.generated.resources.liked
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
+import com.metrolist.shared.generated.resources.radio
 import com.metrolist.shared.generated.resources.recognize_nearby_music
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
@@ -49,6 +52,7 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveLayout
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
@@ -65,9 +69,14 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
+internal val sonoraExplore = Screen.Browse("FEmusic_explore")
+
 val Screen.labelRes: StringResource?
     get() =
         when (this) {
+            sonoraExplore -> Res.string.explore
+            Screen.Radio -> Res.string.radio
+            Screen.Liked -> Res.string.liked
             Screen.Home -> Res.string.home
             Screen.Library -> Res.string.filter_library
             Screen.Search -> Res.string.search
@@ -82,6 +91,9 @@ val Screen.labelRes: StringResource?
 val Screen.icon: ImageVector?
     get() =
         when (this) {
+            sonoraExplore -> MetrolistIcons.Outlined.Language
+            Screen.Radio -> MetrolistIcons.Outlined.Radio
+            Screen.Liked -> MetrolistIcons.Outlined.FavoriteBorder
             Screen.Home -> MetrolistIcons.Outlined.Home
             Screen.Library -> MetrolistIcons.Outlined.LibraryMusic
             Screen.Search -> MetrolistIcons.Outlined.Search
@@ -95,6 +107,9 @@ val Screen.icon: ImageVector?
 val Screen.iconFilled: ImageVector?
     get() =
         when (this) {
+            sonoraExplore -> MetrolistIcons.Outlined.Language
+            Screen.Radio -> MetrolistIcons.Filled.Radio
+            Screen.Liked -> MetrolistIcons.Filled.Favorite
             Screen.Home -> MetrolistIcons.Filled.Home
             Screen.Library -> MetrolistIcons.Filled.LibraryMusic
             Screen.Search -> MetrolistIcons.Filled.Search
@@ -133,7 +148,10 @@ fun MetrolistNavigationScaffold(
         } else if (useFloatingNavigation) {
             floatingNavigationItems()
         } else {
-            visibleNavigationItems()
+            visibleNavigationItems(
+                !isTv && navigationSuiteType == NavigationSuiteType.NavigationBar &&
+                    adaptiveLayout.formFactor == AdaptiveFormFactor.TOUCH,
+            )
         }
     val layoutDirection = LocalLayoutDirection.current
     val selectedScreen =
@@ -188,6 +206,7 @@ fun MetrolistNavigationScaffold(
 
     AdaptiveNavigationScaffold(
         layout = adaptiveLayout,
+        sonoraNavigation = !useDesktopUi && !isTv,
         items = items,
         selectedKey = selectedScreen,
         onSelect = { screen ->
@@ -256,11 +275,25 @@ private fun floatingNavigationItems(): List<Screen> =
         if (isEmpty()) add(Screen.EasterEgg)
     }
 
-private fun visibleNavigationItems(): List<Screen> =
+internal fun visibleNavigationItems(
+    sonora: Boolean,
+    home: Boolean = Settings.shared.showBottomNavHome,
+    search: Boolean = Settings.shared.showBottomNavSearch,
+    library: Boolean = Settings.shared.showBottomNavLibrary,
+): List<Screen> =
     buildList {
-        if (Settings.shared.showBottomNavHome) add(Screen.Home)
-        if (Settings.shared.showBottomNavSearch) add(Screen.Search)
-        if (Settings.shared.showBottomNavLibrary) add(Screen.Library)
+        if (home) {
+            add(Screen.Home)
+            if (sonora) {
+                add(sonoraExplore)
+                add(Screen.Radio)
+            }
+        }
+        if (search) add(Screen.Search)
+        if (library) {
+            add(Screen.Library)
+            if (sonora) add(Screen.Liked)
+        }
         if (isEmpty()) add(Screen.EasterEgg)
     }
 

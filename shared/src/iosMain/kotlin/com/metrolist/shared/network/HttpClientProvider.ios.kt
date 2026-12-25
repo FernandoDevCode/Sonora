@@ -15,6 +15,7 @@ actual fun Throwable.isHttpTransportException(): Boolean = false
 
 actual fun createHttpClient(): HttpClient =
     HttpClient(Darwin) {
+        install(SonoraNetworkPolicy)
         install(ExtractionHttpCooldown)
         install(HttpFailureLog)
         install(ContentNegotiation) {

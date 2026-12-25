@@ -14,6 +14,7 @@ import com.metrolist.shared.playback.StoredQueueSnapshotSerializer
 import com.metrolist.shared.state.reconcileLikedSongsAfterRefresh
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -84,6 +85,40 @@ class SonoraCatalogTest {
         assertEquals(songs, restored.displayedItems)
         assertEquals(1, restored.currentIndex)
     }
+
+    @Test
+    fun timeoutAndChipSwitchLeaveWebSearchRetryable() =
+        runTest {
+            var state = WebResults()
+            var attempts = 0
+            val controller =
+                WebSearchController(this, {
+                    object : WebSearchSession {
+                        override suspend fun search(
+                            query: String,
+                            token: String?,
+                        ): WebPage {
+                            if (++attempts < 3) awaitCancellation()
+                            return WebPage(listOf(video, video), null, null)
+                        }
+
+                        override fun close() = Unit
+                    }
+                }) { state = it }
+            controller.show("Mars")
+            testScheduler.runCurrent()
+            controller.pause()
+            assertFalse(state.loading)
+            assertFalse(state.failed)
+            controller.show("Mars")
+            testScheduler.advanceUntilIdle()
+            assertTrue(state.failed)
+            assertFalse(state.loading)
+            controller.request()
+            testScheduler.advanceUntilIdle()
+            assertEquals(WebResults(songs = listOf(video)), state)
+            controller.reset()
+        }
 
     @Test
     fun staleCompletionCannotOverwriteNewQueryAndRetryStopsCycles() =

@@ -86,6 +86,7 @@ import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.YouTubeRequestError
 import com.metrolist.shared.model.isEditablePlaylistId
 import com.metrolist.shared.model.isLiveType
 import com.metrolist.shared.model.isPodcast
@@ -1868,8 +1869,8 @@ class YouTubeRepository(
                 SearchSummary(getString(Res.string.artists), local.filterIsInstance<ArtistItem>()),
                 SearchSummary(getString(Res.string.playlists), local.filterIsInstance<PlaylistItem>()),
             ).filter { it.items.isNotEmpty() },
-            onlineSearchFailed = wasConnected,
-            onlineSearchError = remote?.onlineSearchError,
+            onlineSearchFailed = true,
+            onlineSearchError = if (wasConnected) remote?.onlineSearchError else YouTubeRequestError.Network,
         )
     }
 
@@ -1958,7 +1959,11 @@ class YouTubeRepository(
                     SearchFilter.PODCAST, SearchFilter.PROFILE -> false
                 }
             }
-        return SearchResultPage(local, onlineSearchFailed = wasConnected, onlineSearchError = remote?.onlineSearchError)
+        return SearchResultPage(
+            local,
+            onlineSearchFailed = true,
+            onlineSearchError = if (wasConnected) remote?.onlineSearchError else YouTubeRequestError.Network,
+        )
     }
 
     suspend fun getNewPodcastEpisodes(): List<SongItem> =

@@ -7,13 +7,17 @@ fun resolveDiscordButtonLabel(
 ): String = if (configured.isEmpty() || configured == default) localized else configured
 
 object DiscordDefaults {
+    // No Sonora OAuth application has been provisioned.
+    const val APPLICATION_ID = ""
+    val available: Boolean get() = APPLICATION_ID.isNotBlank()
+
     const val YOUTUBE_WATCH_URL = "https://music.youtube.com/watch?v="
 
     const val BUTTON1_LABEL = "Listen on YouTube Music"
     const val BUTTON1_URL_TEMPLATE = "{song.url}"
 
-    const val BUTTON2_LABEL = "Visit Metrolist"
-    const val BUTTON2_URL = "https://github.com/MetrolistGroup/Metrolist"
+    const val BUTTON2_LABEL = "Visit Sonora"
+    const val BUTTON2_URL = "https://github.com/FernandoDevCode/Sonora"
 
     const val STATE_TEMPLATE = "{artist.name}"
     const val DETAILS_TEMPLATE = "{song.name}"

@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.metrolist.android.App
+import com.metrolist.android.BuildConfig
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.utils.launchAsync
@@ -21,7 +22,7 @@ import org.koin.core.context.GlobalContext
 import timber.log.Timber
 import java.util.UUID
 
-internal const val EXTRA_WIDGET_COMMAND_TOKEN = "com.metrolist.android.widget.COMMAND_TOKEN"
+internal const val EXTRA_WIDGET_COMMAND_TOKEN = "${BuildConfig.APPLICATION_ID}.widget.COMMAND_TOKEN"
 internal val WIDGET_COMMAND_TOKEN: String = UUID.randomUUID().toString()
 
 class WidgetActionReceiver : BroadcastReceiver() {
