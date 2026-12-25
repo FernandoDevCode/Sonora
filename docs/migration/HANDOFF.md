@@ -2,7 +2,7 @@
 
 **25/12/2026 · B6 · 17D em preparação • homologação da 17C pendente**
 
-Branch local `feature/sonora-catalogs`, base local anterior `dd59cbff`. Consolidação B2–B6 e preparação da CI manual autorizadas somente na branch. [Guia](../../AGENTS.md), [plano](MASTER_PLAN.md) §§3, 5–8 e [referência B1](BASELINE.md). N-Stop somente para leitura. Referência visual [v252](https://github.com/FernandoDevCode/N-STOP/releases/tag/sonora-exp-db8df3359891).
+Branch local `feature/sonora-catalogs`, commit de implementação `b0d6768a` sobre `dd59cbff`. Envio autorizado apenas para essa branch. [Guia](../../AGENTS.md), [plano](MASTER_PLAN.md) §§3, 5–8 e [referência B1](BASELINE.md). N-Stop somente para leitura. Referência visual [v252](https://github.com/FernandoDevCode/N-STOP/releases/tag/sonora-exp-db8df3359891).
 
 ## Referência interna da fase 16
 
@@ -22,11 +22,9 @@ Branch local `feature/sonora-catalogs`, base local anterior `dd59cbff`. Consolid
 - Candidata `build/Sonora-17C-EBA6E5B4.apk`, idêntica ao APK assinado na 17B, SHA-256 `EBA6E5B4F65C0BC5BC944AC64AF7072B76BEE26F7CBA18196B2D804357E1C113`. Certificado único, v2/v3, ZIP, alinhamento 16 KB, pacote e atalhos conferidos. Quatro provedores e três atalhos em cada manifesto e conjunto de recursos debug/release. Teste físico informado por Fernando.
 - Gradle offline, JDK 25 local de B1, 6 GB G1 e dois workers. `:shared:testAndroidHostTest` (407), `:androidApp:testStandardDebugUnitTest` (67) e `:androidApp:assembleStandardRelease` passaram, zero falhas ou ignorados. Lint vital sem erros ou avisos. Log final `build/b1/b17signed.log`. Windows reteve recursos gerados de debug na primeira tentativa. Pasta separada sem apagar os arquivos.
 
-## 17D • Distribuição e próxima ação
+## 17D • Validação local e pendências
 
-- Anexos públicos baixados novamente, hashes conferidos. Os 176 arquivos do complemento de fontes coincidem com a árvore de trabalho. A exclusão do antigo XML de atalhos está nas instruções do ZIP. A tag permanece na base original.
-- Executar Build Android, variante `release`, na branch de desenvolvimento. A CI deve testar e arquivar o APK sem assinatura por sete dias, sem acesso à chave definitiva. Conferir o commit e comparar o conteúdo com a candidata antes de qualquer mudança de canal.
-
-- Gradle offline confirmou testes e APK atualizados sem repetir suítes inalteradas (`build/b1/b17candidate.log`). Os 607 arquivos da saída sem assinatura coincidem byte a byte com a candidata, além dos três metadados de assinatura. Certificado, v2/v3 e alinhamento de 16 KB reconferidos. Sem mudança no código do app.
-- Fernando testou a candidata e adiou os ajustes de visual. Completar os cenários de `build/Sonora-17C-Redmi.txt`. Manter o app antigo e seu ZIP privado. Instalar ao lado, testar sem conta antes de restaurar, depois conferir biblioteca, conta, fila, downloads e sessão longa. O backup não inclui a mídia offline.
-- Registrar Android/HyperOS, redes, conta, cenário e evidência sanitizada no §7. Tráfego real por app, SABR e testes físicos ainda sem comprovação na candidata. Pré-release pública [17C](https://github.com/FernandoDevCode/Sonora/releases/tag/sonora-17c-eba6e5b4) autorizada por Fernando. Tag na base adee230d e fontes complementares anexadas. SHA-256 dos dois anexos conferidos no GitHub. Procedimento de promoção, atualização manual e recuperação no plano §8. Sem mudança de APK ou publicação na 17D. Antes da estável, fechar §7, validar cópia externa da chave e rastreabilidade e obter autorização.
+- [Pré-release 17C](https://github.com/FernandoDevCode/Sonora/releases/tag/sonora-17c-eba6e5b4) preservada. Anexos baixados com hashes iguais aos do §8. Os 176 arquivos do ZIP correspondem ao commit após normalizar fins de linha. O XML antigo de atalhos foi removido como previsto. Submódulos inalterados.
+- `build/b1/b17d-ci.log` passou offline com os resultados válidos de 474 testes em cache e lint vital. Pacote local `build/17d/b0d6768a/dist/Sonora-unsigned.apk`. Comparação com a 17C no §8. Quatro testes de workflows passaram com Git Bash. Os 22 YAML foram lidos e as chamadas locais conferidas.
+- O envio de `feature/sonora-catalogs` foi bloqueado pela revisão automática mesmo após autorização. A branch continua local. Publicá-la pelo Git de Fernando e rodar Build Android nela com `release`. Conferir commit, testes e artefato conforme §8. Não enviar a chave à CI. Sem alterações na main, tag ou publicação.
+- Fernando testou a candidata e adiou ajustes visuais. Faltam evidências do §7 por cenário, incluindo conta e restauração, sessão longa, tráfego por app e SABR. Manter instalação antiga e backup privado. Antes da estável, confirmar a recuperação da chave externa, os critérios P0/P1 e autorização.
