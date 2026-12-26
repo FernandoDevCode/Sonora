@@ -2619,4 +2619,16 @@
     <!-- Raw template tokens are not translated: the same text is inserted into the template. -->
     <!-- Support diagnostics stay in English so reports are readable across locales. -->
     <!-- Remote API (HTTP endpoints for scripts, with an optional MCP adapter for AI assistants) -->
+    <string name="sonora_sync_title">Conta Sonora</string>
+    <string name="sonora_sync_link">Receber minha biblioteca</string>
+    <string name="sonora_sync_info">Use o código do Sonora antigo para importar Curtidas e playlists. Só a biblioteca criptografada é baixada. O código fica neste aparelho.</string>
+    <string name="sonora_sync_code">Código de vinculação</string>
+    <string name="sonora_sync_preview">Conferir biblioteca</string>
+    <string name="sonora_sync_summary">%1$d curtidas · %2$d playlists · %3$d faixas já neste aparelho. Omitidas ou sem ID do YouTube: %4$d.</string>
+    <string name="sonora_sync_merge">Mesclar biblioteca</string>
+    <string name="sonora_sync_note">Suas músicas locais serão mantidas. Importar de novo pode trazer de volta itens que você removeu.</string>
+    <string name="sonora_sync_failed">Confira seu código SONORA1. Não foi possível abrir a biblioteca.</string>
+    <string name="sonora_sync_offline">Não foi possível baixar a biblioteca. Confira a conexão e tente novamente mais tarde.</string>
+    <string name="sonora_sync_result">Novas curtidas: %1$d. Playlists processadas: %2$d.</string>
+    <string name="sonora_sync_error">Falha na importação. Tente novamente.</string>
 </resources>

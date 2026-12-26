@@ -63,6 +63,60 @@ class SonoraRestoreTest {
         context.deleteDatabase(BACKUP_DATABASE_ENTRY)
     }
 
+    // Synthetic v1 archive produced independently with Node zlib and AES-256-GCM.
+    private val sampleCode = "SONORA1.AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+
+    private fun sampleArchive() =
+        java.util.Base64.getDecoder().decode(
+            "U05SAQICAgICAgICAgICAhhdwUlKV8H908YxWA3MAIK2MC6lU37w2dOYFLbklUYkphF9B6fnlWx89fTNKPJ+hkVW76IK1mzdXTAgwd2oft42jQXb6hLdC1Fka6ppJ/nD8PTdKDCXN9vD2UAL2IHTgXq1VDR9/r7QE3aG9VjA8wjxVCxXFGEf/5brJNYGWq3omsvZOhim8yD7EHKRAc8fFUDcMv+OKg/SerclolJH72QiLvT6T/Y9X+ow4ieW5BDtzy1fNrBBFC0pWBlIg1YhpHGjijPmDvE1WN7pB1QDB1A2f/AD7kZ3558rZNskuX5nTds+yUBprHkvZRTPOA9ToJisvh3PJ1NhWkRrC05dwMWavgPL/KCjpFS3ruk5avQTu40KkaJ0e95Mp7tNxKNAiKG5FUqHpaPw9DCEU9Ko6VZJU7tBbNoWUXrT",
+        )
+
+    @Test
+    fun linkingCodeMergesExactLikesAndRepeatedPlaylistEntriesOnce() =
+        runBlocking {
+            val db = getDatabaseBuilder(context).build()
+            try {
+                val plan = SonoraLibrary.receive(sampleCode) { sampleArchive() }
+                assertEquals(2, plan.skipped)
+                assertEquals(
+                    listOf(id, "jNQXAC9IVRw", id),
+                    plan.library.playlists
+                        .single()
+                        .songIds,
+                )
+                assertEquals(0, db.previewForeignImport(plan.library).existing)
+                val imported = mutableListOf<SongItem>()
+                val first = db.importForeignLibrary(plan.library) { imported.addAll(it) }
+                assertEquals(2, first.likes)
+                assertEquals(listOf(id, "jNQXAC9IVRw"), imported.map { it.id })
+                assertTrue(imported.all { it.catalog == SongCatalog.YOUTUBE })
+                assertEquals(0, db.importForeignLibrary(plan.library) {}.likes)
+                val maps = db.dao().playlistSongMaps(id)
+                assertEquals(2, maps.size)
+                assertTrue(maps.all { it.catalog == SongCatalog.YOUTUBE })
+            } finally {
+                db.close()
+            }
+        }
+
+    @Test
+    fun rejectsBadCodesBeforeNetworkAndModifiedArchivesBeforeImport() {
+        var called = false
+        assertTrue(
+            runCatching {
+                SonoraLibrary.receive("invalid") {
+                    called = true
+                    sampleArchive()
+                }
+            }.isFailure,
+        )
+        assertTrue(!called)
+        assertTrue(runCatching { SonoraLibrary.receive(sampleCode.replace("AQEB", "BQEB")) { sampleArchive() } }.isFailure)
+        val damaged = sampleArchive()
+        damaged[17] = (damaged[17].toInt() xor 1).toByte()
+        assertTrue(runCatching { SonoraLibrary.receive(sampleCode) { damaged } }.isFailure)
+    }
+
     @Test
     fun malformedLikesCannotOverwriteLocalSettings() {
         val settings = Settings.shared

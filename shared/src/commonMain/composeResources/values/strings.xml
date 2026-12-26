@@ -6079,4 +6079,16 @@
     <string name="catalog_youtube" translatable="false">YouTube</string>
     <string name="catalog_yt_music" translatable="false">YT Music</string>
     <string name="catalog_audio" tools:ignore="MissingTranslation">Audio</string>
+    <string name="sonora_sync_title">Sonora account</string>
+    <string name="sonora_sync_link">Receive my library</string>
+    <string name="sonora_sync_info">Use your old Sonora code to import likes and playlists. Only the encrypted library is downloaded. Your code stays on this device.</string>
+    <string name="sonora_sync_code">Linking code</string>
+    <string name="sonora_sync_preview">Preview</string>
+    <string name="sonora_sync_summary">%1$d likes · %2$d playlists · %3$d tracks already on this device. Skipped or missing YouTube ID: %4$d.</string>
+    <string name="sonora_sync_merge">Merge library</string>
+    <string name="sonora_sync_note">Your local music stays. Importing again can bring back items you removed.</string>
+    <string name="sonora_sync_failed">Check your SONORA1 code. The library could not be opened.</string>
+    <string name="sonora_sync_offline">Could not download the library. Check your connection and try again later.</string>
+    <string name="sonora_sync_result">New likes: %1$d. Playlists processed: %2$d.</string>
+    <string name="sonora_sync_error">Import failed. Try again.</string>
 </resources>

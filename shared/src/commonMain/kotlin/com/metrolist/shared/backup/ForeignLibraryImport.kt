@@ -25,6 +25,7 @@ import com.metrolist.shared.generated.resources.sonora_foreign_report
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.MusicVideoType
+import com.metrolist.shared.model.SongCatalog
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isUploadedType
 import com.metrolist.shared.model.isVideoType
@@ -56,6 +57,8 @@ enum class ForeignLibraryFamily {
     PRISM,
 
     BITCHORD,
+
+    SONORA,
 }
 
 data class ForeignArtist(
@@ -81,6 +84,7 @@ data class ForeignSong(
     val isUploaded: Boolean = false,
     val isEpisode: Boolean = false,
     val isLive: Boolean = false,
+    val catalog: SongCatalog? = null,
 )
 
 data class ForeignPlaylist(
@@ -186,7 +190,7 @@ internal fun SQLiteConnection.readForeignLibraryOrNull(): ForeignLibrary? {
         ForeignLibraryFamily.KREATE -> if ("user_song" in tables) readKreate3() else readViMusic(ViMusicNames.KREATE, tables)
         ForeignLibraryFamily.SIMPMUSIC -> readSimpMusic(tables)
         ForeignLibraryFamily.PRISM -> readPrism()
-        ForeignLibraryFamily.BITCHORD, null -> null
+        ForeignLibraryFamily.BITCHORD, ForeignLibraryFamily.SONORA, null -> null
     }
 }
 
@@ -797,7 +801,8 @@ suspend fun MusicDatabase.importForeignLibrary(
             val likes = dao.getSongsByIds(likedIds).associateBy { it.id }
             likedIds.forEach { id ->
                 val likedAt = sourceSongs.getValue(id).likedAt?.takeIf { it > 0 } ?: now
-                newLikes += likedAt to likes.getValue(id).toSongItem()
+                val item = likes.getValue(id).toSongItem()
+                newLikes += likedAt to item.copy(catalog = sourceSongs.getValue(id).catalog ?: item.catalog)
             }
         }
         library.plays.forEach { play ->
@@ -857,7 +862,14 @@ suspend fun MusicDatabase.importForeignLibrary(
                 val occurrence = (sourceCounts[songId] ?: 0) + 1
                 sourceCounts[songId] = occurrence
                 if (occurrence > (existingCounts[songId] ?: 0)) {
-                    dao.insert(PlaylistSongMap(playlistId = target.id, songId = songId, position = position++))
+                    dao.insert(
+                        PlaylistSongMap(
+                            playlistId = target.id,
+                            songId = songId,
+                            position = position++,
+                            catalog = sourceSongs.getValue(songId).catalog,
+                        ),
+                    )
                 }
             }
             playlistCount++
@@ -938,6 +950,7 @@ suspend fun Result<ForeignImportSummary>.foreignImportMessage(): String =
 
 private fun ForeignSong.toSongItem() =
     SongItem(
+        catalog = catalog,
         id = id,
         title = title,
         thumbnail = thumbnailUrl,
